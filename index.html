@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Precios para publicar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: una columna tipo mostrador; buscador fijo arriba, ficha del producto como etiqueta de precio */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --ink:#15211e; --muted:#5b6b66; --line:#d9e0dd;
+  --brand:#0f5c4d; --brand-ink:#ffffff; --tag:#f2b233; --tag-ink:#2a1d00;
+  --ok:#1f7a3f; --ok-bg:#e3f3e8; --warn:#8a5a00; --warn-bg:#fdf1d6; --bad:#b42318; --bad-bg:#fde7e4; --zone:#9a4a00; --zone-bg:#ffe9d6;
+  --f-num:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-text:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1513; --surface:#16201d; --ink:#e6eeeb; --muted:#9db0aa; --line:#2a3833;
+  --brand:#5cc3a9; --brand-ink:#05201a; --tag:#f2b233; --tag-ink:#2a1d00;
+  --ok:#7fd69a; --ok-bg:#163223; --warn:#f3c66b; --warn-bg:#3a2c0d; --bad:#ff9b8f; --bad-bg:#3d1714; --zone:#ffb877; --zone-bg:#3d2510; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1513; --surface:#16201d; --ink:#e6eeeb; --muted:#9db0aa; --line:#2a3833;
+  --brand:#5cc3a9; --brand-ink:#05201a; --tag:#f2b233; --tag-ink:#2a1d00;
+  --ok:#7fd69a; --ok-bg:#163223; --warn:#f3c66b; --warn-bg:#3a2c0d; --bad:#ff9b8f; --bad-bg:#3d1714; --zone:#ffb877; --zone-bg:#3d2510; color-scheme:dark}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-text);font-size:15px;line-height:1.45}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--brand)}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--brand);color:var(--brand-ink)}
+header.top .in{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 14px;display:grid;gap:10px}
+.brandrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--f-num);font-weight:700;font-size:1.45rem;margin:0;letter-spacing:.01em}
+.upd{font-size:.8rem;opacity:.85}
+.search{position:relative}
+.search input{width:100%;font:inherit;font-size:1rem;padding:12px 14px;border-radius:10px;border:0;background:var(--surface);color:var(--ink)}
+.search input:focus{outline:3px solid var(--tag);outline-offset:1px}
+h2{font-family:var(--f-num);font-weight:600;font-size:1.15rem;margin:0}
+.lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.muted{color:var(--muted)}
+.n{font-variant-numeric:tabular-nums}
+button,.btn{font:inherit;font-weight:600;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;cursor:pointer}
+button.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 12px;width:100%}
+.news{margin-top:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.news summary{cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+.news summary::-webkit-details-marker{display:none}
+.news .body{padding:0 14px 12px;display:grid;gap:6px;max-height:320px;overflow:auto}
+.chip{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;letter-spacing:.02em}
+.c-new{background:var(--ok-bg);color:var(--ok)} .c-chg{background:var(--warn-bg);color:var(--warn)} .c-sc{background:var(--bad-bg);color:var(--bad)} .c-kit{background:var(--tag);color:var(--tag-ink)} .c-alto{background:var(--zone-bg);color:var(--zone)}
+.list{margin-top:16px;display:grid;gap:6px}
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;cursor:pointer;text-align:left;width:100%;font-weight:400}
+.row:hover{border-color:var(--brand)}
+.row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .sk{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.row .pr{font-family:var(--f-num);font-weight:700;font-size:1.2rem;grid-row:span 2;text-align:right}
+.row .chips{display:flex;gap:4px;flex-wrap:wrap}
+.card{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:16px}
+.card h2{font-size:1.25rem;text-wrap:balance}
+.tag{position:relative;background:var(--tag);color:var(--tag-ink);border-radius:12px;padding:14px 16px 14px 34px;display:grid;gap:2px}
+.tag::before{content:"";position:absolute;left:12px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--surface)}
+.tag .big{font-family:var(--f-num);font-weight:700;font-size:2.6rem;line-height:1}
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:4px;min-width:0}
+.box .mid{font-family:var(--f-num);font-weight:700;font-size:1.6rem;line-height:1.1}
+.check{display:grid;gap:8px}
+.inrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:480px){.inrow{grid-template-columns:1fr}}
+.verdict{border-radius:10px;padding:10px 12px;font-weight:500}
+.v-ok{background:var(--ok-bg);color:var(--ok)} .v-warn{background:var(--warn-bg);color:var(--warn)} .v-bad{background:var(--bad-bg);color:var(--bad)} .v-zone{background:var(--zone-bg);color:var(--zone)} .v-info{background:var(--bg);color:var(--ink)}
+input.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad);font-weight:700}
+input.ok{border-color:var(--ok)} input.warn{border-color:var(--warn)}
+.alerts{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.alerts li{padding:9px 12px;border-radius:10px;background:var(--zone-bg);color:var(--zone)}
+.alerts li.info{background:var(--bg);color:var(--ink)}
+.kit{border:2px dashed var(--tag);border-radius:12px;padding:12px;display:grid;gap:8px}
+.kit .mid{font-family:var(--f-num);font-weight:700;font-size:1.6rem}
+.copyrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.copyrow code{flex:1;min-width:0;background:var(--bg);padding:8px 10px;border-radius:8px;font-family:var(--f-text);overflow-wrap:anywhere}
+.log{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.log form{display:grid;gap:10px}
+.owner{margin-top:24px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tbl{overflow-x:auto}
+.gate{position:fixed;inset:0;z-index:50;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;padding:24px}
+.gate form{background:var(--surface);color:var(--ink);border-radius:16px;padding:22px;max-width:340px;width:100%;display:grid;gap:12px}
+.gate input{font-family:var(--f-num);font-size:2rem;letter-spacing:.4em;text-align:center}
+.empty{padding:18px;text-align:center;color:var(--muted)}
+.foot{margin-top:28px;font-size:.8rem;color:var(--muted);display:grid;gap:4px}
+@media (prefers-reduced-motion:no-preference){.card{animation:in .18s ease-out}@keyframes in{from{transform:translateY(4px)}to{transform:none}}}
+</style>
+</head><body>
+
+<div class="gate" id="gate" hidden>
+  <form id="gateForm" autocomplete="off">
+    <h2>Precios para publicar</h2>
+    <p class="muted" style="margin:0">Ingresá el PIN que te pasó Jose.</p>
+    <input id="pin" inputmode="numeric" maxlength="6" aria-label="PIN">
+    <div id="pinMsg" class="muted" role="status"></div>
+    <button class="pri" type="submit">Entrar</button>
+  </form>
+</div>
+
+<header class="top"><div class="in">
+  <div class="brandrow"><h1>Precios para publicar · BURDAH</h1><span class="upd" id="upd">Cargando precios…</span></div>
+  <div class="search"><input id="q" type="search" placeholder="Buscá por SKU o nombre (ej. FB0635, bandeja)" aria-label="Buscar producto" autocomplete="off"></div>
+</div></header>
+
+<main class="wrap">
+  <details class="news" id="news" hidden><summary><span class="lbl">Novedades del día</span><span id="newsSum"></span></summary><div class="body" id="newsBody"></div></details>
+  <section id="detail" hidden></section>
+  <section>
+    <div class="list" id="list"><div class="empty">Cargando los productos…</div></div>
+  </section>
+  <section class="owner" id="owner" hidden></section>
+  <div class="foot">
+    <span>Precios calculados para Mercado Envíos (el caso más exigente) con comisión 14%. Con Flex la venta deja un poco más.</span>
+    <span>Se actualiza todos los días a las 7:00. Si un precio no te cierra, consultá con Jose antes de publicar.</span>
+  </div>
+</main>
+
+<script>/*__DATA__*/</script>
+<script>
+(function(){
+const WA="5491154816462", PIN_HASH=103639474, KEY_PIN="burdah-precios-pin", KEY_NAME="burdah-precios-nombre";
+const $=id=>document.getElementById(id);
+const fmt=x=>"$"+Math.round(x).toLocaleString("es-AR");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fold=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const parseNum=s=>{s=String(s||"").replace(/[\s$]/g,"");if(!s)return NaN;s=s.replace(/\./g,"").replace(",",".");const n=Number(s);return isFinite(n)?n:NaN;};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const hash=s=>{let h=5381;for(const ch of s)h=((h*33)^ch.charCodeAt(0))>>>0;return h;};
+const TR=[[1,14999],[15000,23999],[24000,32999],[33000,1e9]];
+const tramo=p=>p<15000?0:p<24000?1:p<33000?2:3;
+let D=null, IDX=[], cur=null, ZONAS=[];
+
+/* ---------- PIN ---------- */
+function unlocked(){return store.get(KEY_PIN)===String(PIN_HASH);}
+if(!unlocked()){$("gate").hidden=false;setTimeout(()=>$("pin").focus(),50);}
+$("gateForm").addEventListener("submit",e=>{e.preventDefault();
+  if(hash("burdah:"+$("pin").value.trim())===PIN_HASH){store.set(KEY_PIN,String(PIN_HASH));$("gate").hidden=true;$("q").focus();}
+  else{$("pinMsg").textContent="PIN incorrecto. Probá de nuevo.";$("pin").value="";}
+});
+
+/* ---------- Reglas de precio (sin costos: solo umbrales precalculados) ---------- */
+function zonaDe(p){return ZONAS.find(z=>p>=z[0]&&p<=z[1])||null;}
+function estado(it,p){ // it: {pi,ob}
+  const t=tramo(p), pi=it.pi[t], ob=it.ob[t];
+  if(pi==null||p<pi) return "bad";
+  if(ob!=null&&p>=ob) return "ok";
+  return "warn";
+}
+function minPiso(it){return it.pi.find(x=>x!=null);}
+function floor99(c){const f=Math.floor(c/100)*100+99;return f<=c?f:f-100;}
+function mejorParaCompetir(it,c){
+  const cands=new Set([floor99(c),14999,23999,32999].filter(x=>x>0&&x<=c));
+  let best=null;
+  for(let p of cands){ if(zonaDe(p)) continue; const e=estado(it,p); if(e==="bad") continue; if(best===null||p>best.p) best={p,e}; }
+  return best;
+}
+
+/* ---------- Búsqueda ---------- */
+function chipsFor(it){
+  let h="";
+  if(it.nov==="nuevo")h+='<span class="chip c-new">NUEVO</span>';
+  if(it.nov==="cambio")h+='<span class="chip c-chg">CAMBIÓ</span>';
+  if(it.sc)h+='<span class="chip c-sc">SIN PRECIO</span>';
+  if(it.kit)h+='<span class="chip c-kit">KIT x'+it.kit.q+'</span>';
+  if(it.al&&it.al.includes("alto"))h+='<span class="chip c-alto">+$33.000</span>';
+  return h;
+}
+function rowHTML(it){
+  return `<button class="row" type="button" data-sku="${esc(it.s)}"><span class="nm">${esc(it.n)}</span><span class="pr n">${it.sc?"—":fmt(it.sug)}</span><span class="sk">${esc(it.s)} <span class="chips">${chipsFor(it)}</span></span></button>`;
+}
+function search(){
+  if(!D) return;
+  const q=fold($("q").value.trim());
+  let res;
+  if(!q){res=D.items.slice(0,40);}
+  else{
+    const words=q.split(/\s+/);
+    res=[];
+    for(let i=0;i<IDX.length&&res.length<60;i++){ if(words.every(w=>IDX[i].includes(w))) res.push(D.items[i]); }
+    const qs=q.replace(/\s/g,"").toUpperCase();
+    const exact=D.items.find(x=>x.s===qs); if(exact){res=[exact,...res.filter(x=>x!==exact)];}
+  }
+  $("list").innerHTML=(q?"":'<div class="lbl" style="margin:4px 2px">Más vendidos en noviembre</div>')+(res.length?res.map(rowHTML).join(""):'<div class="empty">No encontré ese producto. Probá con parte del SKU o del nombre. Si es nuevo, consultá con Jose.</div>');
+}
+$("q").addEventListener("input",search);
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-sku]");if(b)open(b.dataset.sku);});
+$("newsBody").addEventListener("click",e=>{const b=e.target.closest("[data-sku]");if(b)open(b.dataset.sku);});
+
+/* ---------- Ficha ---------- */
+function open(sku){
+  const it=D.items.find(x=>x.s===sku); if(!it)return; cur=it;
+  const d=$("detail"); d.hidden=false;
+  if(it.sc){
+    d.innerHTML=`<div class="card"><div><span class="lbl">${esc(it.s)}</span><h2>${esc(it.n)}</h2></div>
+    <div class="verdict v-bad">Este producto todavía no tiene costo cargado, así que no hay precio calculado. Consultá con Jose antes de publicar.</div></div>`;
+    d.scrollIntoView({behavior:"smooth",block:"start"});return;
+  }
+  const al=it.al||[], piso=minPiso(it);
+  let alerts="";
+  if(al.includes("alto")){
+    alerts+=`<li>Precio ideal arriba de $33.000: desde ahí el envío gratis lo paga BURDAH. Puede quedar caro frente a la competencia: cargá su precio abajo para ver hasta dónde podés bajar.</li>`;
+    if(it.alt) alerts+=`<li>Si no llegás al ideal, no pases de <b>$32.999</b>: entre $33.000 y ${fmt(ZONAS[2]?ZONAS[2][1]:38986)} se gana menos que a $32.999.</li>`;
+  }
+  if(al.includes("viejo")) alerts+=`<li>El costo de este producto es de una compra de 2024. Confirmá el precio con Jose.</li>`;
+  if(al.includes("variante")) alerts+=`<li>Precio tomado del modelo base (no hay costo de esta variante exacta). Confirmá con Jose si es distinta.</li>`;
+  alerts+=`<li class="info">Activá Flex en la publicación: en CABA y GBA deja más que Mercado Envíos.</li>`;
+  let kit="";
+  if(it.kit){const k=it.kit, kp=k.pi.find(x=>x!=null);
+    kit=`<div class="kit"><div class="lbl">Kit recomendado</div>
+      <div><span class="mid n">${fmt(k.p)}</span> <span class="muted">por ${k.q} unidades (${fmt(k.u)} c/u, ${k.ben}% más barato por unidad que suelto)</span></div>
+      <div class="muted">Piso del kit: <b class="n">${fmt(kp)}</b>. Conviene porque ML cobra un solo cargo fijo y un solo envío por kit.</div>
+      <div class="copyrow"><code id="kitTitle">${esc(k.t)}</code><button type="button" id="copyKit">Copiar título</button></div>
+      <div class="muted">SKU del kit: <b>${esc(it.s)}X${k.q}</b></div>
+      <div class="inrow"><label><span class="lbl">Unidades sueltas en stock</span><input id="stock" inputmode="numeric" placeholder="ej. 120"></label><div id="stockOut" class="verdict v-info" style="align-self:end">Cada kit usa ${k.q} unidades.</div></div>
+    </div>`;}
+  d.innerHTML=`<div class="card">
+    <div><span class="lbl">${esc(it.s)}${it.v?` · ${it.v} vendidos en noviembre`:""}</span><h2>${esc(it.n)}</h2>
+    ${it.nov==="cambio"&&it.ant?`<div class="chip c-chg" style="margin-top:6px">Antes ${fmt(it.ant)} · ahora ${fmt(it.sug)}</div>`:""}</div>
+    <div class="prices">
+      <div class="tag"><span class="lbl" style="color:inherit">Precio sugerido</span><span class="big n">${fmt(it.sug)}</span><span>Precio ideal para esta publicación.</span></div>
+      <div class="box"><span class="lbl">Piso</span><span class="mid n">${fmt(piso)}</span><span class="muted">Nunca publicar por debajo.</span></div>
+    </div>
+    <div class="check">
+      <div class="inrow">
+        <label><span class="lbl">Precio que vas a poner</span><input id="myP" inputmode="numeric" placeholder="ej. ${fmt(it.sug)}"></label>
+        <label><span class="lbl">Precio de la competencia</span><input id="compP" inputmode="numeric" placeholder="ej. 12.999"></label>
+      </div>
+      <div id="myOut" class="verdict v-info">Escribí un precio para ver si se puede publicar.</div>
+      <div id="compOut" hidden></div>
+    </div>
+    ${kit}
+    <ul class="alerts">${alerts}</ul>
+    <div class="log" id="log">
+      <div><b>¿Vas a publicar por debajo del sugerido?</b> <span class="muted">Dejalo registrado para Jose.</span></div>
+      <form id="logForm">
+        <div class="inrow"><label><span class="lbl">Tu nombre</span><input id="lgName" required autocomplete="name"></label>
+        <label><span class="lbl">Precio publicado</span><input id="lgP" inputmode="numeric" required></label></div>
+        <label><span class="lbl">Motivo</span><select id="lgWhy"><option>Competencia más barata</option><option>Liquidar stock</option><option>Promoción</option><option>Otro</option></select></label>
+        <label><span class="lbl">Detalle (opcional)</span><textarea id="lgTxt" rows="2" placeholder="Ej. el competidor X está a $11.499"></textarea></label>
+        <div class="copyrow"><button class="pri" type="submit">Registrar</button><span id="lgMsg" class="muted" role="status"></span></div>
+      </form>
+    </div>
+  </div>`;
+  $("lgName").value=store.get(KEY_NAME)||"";
+  $("myP").addEventListener("input",checkMine);
+  $("compP").addEventListener("input",checkComp);
+  if(it.kit){
+    $("copyKit").addEventListener("click",()=>copy($("kitTitle").textContent,$("copyKit")));
+    $("stock").addEventListener("input",()=>{const n=Math.floor(parseNum($("stock").value));$("stockOut").textContent=n>0?`Alcanza para ${Math.floor(n/it.kit.q)} kits de ${it.kit.q}`+(n%it.kit.q?` (sobran ${n%it.kit.q})`:"")+".":`Cada kit usa ${it.kit.q} unidades.`;});
+  }
+  $("logForm").addEventListener("submit",submitLog);
+  d.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function checkMine(){
+  const it=cur, inp=$("myP"), out=$("myOut"), p=parseNum(inp.value);
+  inp.className=""; if(!(p>0)){out.className="verdict v-info";out.textContent="Escribí un precio para ver si se puede publicar.";return;}
+  const e=estado(it,p), z=zonaDe(p);
+  inp.className=e;
+  let msg, cls;
+  if(e==="bad"){cls="v-bad";msg=`${fmt(p)} está por debajo del piso. No lo publiques así.`+(it.pi[tramo(p)]==null?"":` En este rango el mínimo es ${fmt(it.pi[tramo(p)])}.`);}
+  else if(e==="ok"){cls="v-ok";msg=`${fmt(p)} está bien: llega al precio ideal.`;}
+  else{cls="v-warn";msg=`${fmt(p)} se puede publicar, pero gana menos que el sugerido (${fmt(it.sug)}). Si lo usás, registralo abajo.`;}
+  if(z&&e!=="bad"){cls="v-zone";msg=`${fmt(p)} no conviene: entre ${fmt(z[0])} y ${fmt(z[1])} ML cobra más cargo fijo`+(z[0]===33000?" y el envío gratis":"")+` y se gana menos que a ${fmt(z[0]-1)}. Poné ${fmt(z[0]-1)} o más de ${fmt(z[1])}.`;}
+  out.className="verdict "+cls; out.textContent=msg;
+  if(p<it.sug) $("lgP").value=inp.value;
+}
+function checkComp(){
+  const it=cur, c=parseNum($("compP").value), out=$("compOut");
+  if(!(c>0)){out.hidden=true;return;}
+  out.hidden=false;
+  if(c>=it.sug){out.className="verdict v-ok";out.textContent=`La competencia está a ${fmt(c)}. Publicá al sugerido ${fmt(it.sug)}: ya quedás igual o más barato.`;return;}
+  const b=mejorParaCompetir(it,c);
+  if(b){out.className="verdict "+(b.e==="ok"?"v-ok":"v-warn");out.textContent=`Conviene igualar: publicá a ${fmt(b.p)}.`+(b.e==="ok"?" Igual llega al precio ideal.":" Está por encima del piso, pero gana menos que el sugerido: registralo abajo.");}
+  else{out.className="verdict v-bad";out.textContent=`No compitas por precio: a ${fmt(c)} quedarías por debajo del piso (${fmt(minPiso(it))}). Publicá al sugerido o consultá con Jose.`;}
+}
+function copy(text,btn){
+  const done=()=>{const t=btn.textContent;btn.textContent="Copiado";setTimeout(()=>btn.textContent=t,1500);};
+  try{navigator.clipboard.writeText(text).then(done,()=>sel());}catch(e){sel();}
+  function sel(){const r=document.createRange();r.selectNodeContents($("kitTitle"));const s=getSelection();s.removeAllRanges();s.addRange(r);}
+}
+
+/* ---------- Registro (base de datos del artifact) ---------- */
+let dbP=null, userP=null;
+function getDb(){ if(!dbP) dbP=(window.claude&&window.claude.use)?window.claude.use("db"):Promise.resolve(null); return dbP; }
+function getUser(){ if(!userP) userP=(window.claude&&window.claude.use)?window.claude.use("user"):Promise.resolve(null); return userP; }
+async function submitLog(e){
+  e.preventDefault();
+  const it=cur, name=$("lgName").value.trim(), p=parseNum($("lgP").value), msg=$("lgMsg");
+  if(!name||!(p>0)){msg.textContent="Completá tu nombre y el precio.";return;}
+  store.set(KEY_NAME,name);
+  const entry={ts:new Date().toISOString(),nombre:name.slice(0,60),sku:it.s,producto:it.n.slice(0,120),precio:Math.round(p),sugerido:it.sug,estado:estado(it,p),motivo:$("lgWhy").value,detalle:$("lgTxt").value.trim().slice(0,300)};
+  msg.textContent="Guardando…";
+  try{
+    const [db,user]=await Promise.all([getDb(),getUser()]);
+    const uid=user?await user.id():null;
+    if(!db||!uid) throw {code:"no_db"};
+    const ref=db.doc("registros/"+uid);
+    const snap=await ref.get();
+    const items=(snap.exists&&Array.isArray(snap.data().items))?snap.data().items.slice(-400):[];
+    items.push(entry);
+    await ref.set({items,ultimo:entry.ts});
+    msg.textContent="Registrado. Gracias.";
+    $("lgTxt").value="";
+  }catch(err){
+    const t=`Publiqué ${entry.sku} (${entry.producto}) a ${fmt(entry.precio)}; sugerido ${fmt(entry.sugerido)}. Motivo: ${entry.motivo}${entry.detalle?" - "+entry.detalle:""}. ${entry.nombre}`;
+    msg.innerHTML=(WA?`<a class="btn pri" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent(t)}">Enviar a Jose por WhatsApp</a><br><span class="muted">Si no se abre, copiá este mensaje y mandáselo:</span>`:"Copiá este mensaje y mandáselo a Jose:")+"<code id=\"lgCopy\" style=\"display:block;margin-top:6px\">"+esc(t)+"</code>";
+  }
+}
+async function ownerView(){
+  const user=await getUser(); if(!user) return;
+  const own=await user.isOwner().catch(()=>false); if(!own) return;
+  const db=await getDb(); const box=$("owner"); box.hidden=false;
+  if(!db){box.innerHTML='<div class="card"><h2>Registros de precios bajo el sugerido</h2><p class="muted">No se pudo abrir la base de datos en esta vista.</p></div>';return;}
+  box.innerHTML='<div class="card"><h2>Registros de precios bajo el sugerido</h2><p class="muted" id="ownLoad">Cargando registros…</p></div>';
+  const timer=setTimeout(()=>{const l=$("ownLoad");if(l)l.textContent="Los registros todavía no responden. Probá recargar en un rato.";},10000);
+  try{
+    const qs=await db.collection("registros").get(); clearTimeout(timer);
+    const all=[]; qs.docs.forEach(d=>{const x=d.data();(x&&x.items||[]).forEach(i=>all.push(i));});
+    all.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+    const since=Date.now()-7*864e5, week=all.filter(x=>Date.parse(x.ts)>=since);
+    const by={}; week.forEach(x=>{by[x.nombre]=(by[x.nombre]||0)+1;});
+    const bajo=week.filter(x=>x.estado==="bad").length;
+    const rows=all.slice(0,200).map(x=>{const dif=x.sugerido?Math.round((x.precio/x.sugerido-1)*100):0;
+      return `<tr><td class="n">${esc(new Date(x.ts).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))}</td><td>${esc(x.nombre)}</td><td>${esc(x.sku)}<br><span class="muted">${esc(x.producto)}</span></td><td class="n">${fmt(x.precio)}<br><span class="muted">sug. ${fmt(x.sugerido)} (${dif}%)</span></td><td>${x.estado==="bad"?'<span class="chip c-sc">BAJO PISO</span> ':""}${esc(x.motivo)}${x.detalle?`<br><span class="muted">${esc(x.detalle)}</span>`:""}</td></tr>`;}).join("");
+    box.innerHTML=`<div class="card"><div><h2>Registros de precios bajo el sugerido</h2><p class="muted" style="margin:4px 0 0">Solo vos ves esta sección.</p></div>
+      <div class="prices"><div class="box"><span class="lbl">Últimos 7 días</span><span class="mid n">${week.length}</span><span class="muted">${Object.entries(by).map(([k,v])=>esc(k)+": "+v).join(" · ")||"Sin registros"}</span></div>
+      <div class="box"><span class="lbl">Por debajo del piso</span><span class="mid n">${bajo}</span><span class="muted">en los últimos 7 días</span></div></div>
+      ${all.length?`<div class="tbl"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Producto</th><th>Precio</th><th>Motivo</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="muted">Todavía nadie registró precios por debajo del sugerido. Cuando alguien lo haga, aparece acá.</p>'}</div>`;
+  }catch(err){clearTimeout(timer);box.innerHTML='<div class="card"><h2>Registros de precios bajo el sugerido</h2><p class="muted">No pude leer los registros ('+esc(err&&err.code||"error")+').</p></div>';}
+}
+
+/* ---------- Novedades ---------- */
+function news(){
+  const nv=D.items.filter(x=>x.nov), box=$("news");
+  box.hidden=false;
+  if(D.primera){$("newsSum").textContent="Primera versión de la lista. Desde mañana vas a ver acá los productos nuevos y los precios que cambian.";$("newsBody").innerHTML="";return;}
+  if(!nv.length){$("newsSum").textContent="Sin cambios desde ayer.";$("newsBody").innerHTML="";return;}
+  $("newsSum").innerHTML=`<span class="chip c-new">${D.nuevos} nuevos</span><span class="chip c-chg">${D.cambios} con precio nuevo</span>`;
+  $("newsBody").innerHTML=nv.slice(0,150).map(rowHTML).join("");
+  if(nv.length<=8) box.open=true;
+}
+
+/* ---------- Carga ---------- */
+(window.__DATA?Promise.resolve(window.__DATA):fetch("precios.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})).then(j=>{
+  D=j; ZONAS=j.zonas||[];
+  IDX=D.items.map(x=>fold(x.s+" "+x.n));
+  const f=new Date(j.fecha+"T07:00:00-03:00");
+  $("upd").textContent=`Actualizado ${f.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"})} · ${D.total.toLocaleString("es-AR")} productos`;
+  news(); search();
+}).catch(()=>{$("list").innerHTML='<div class="empty">No pude cargar la lista de precios. Revisá la conexión y recargá la página.</div>';$("upd").textContent="Sin datos";});
+ownerView();
+})();
+</script>
+
+</body></html>
