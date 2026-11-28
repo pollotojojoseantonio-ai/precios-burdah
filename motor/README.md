@@ -1,0 +1,32 @@
+# Motor de Compras BURDAH
+
+App web (GitHub Pages, sin servidor) que analiza el catálogo real de BURDAH y recomienda qué comprar, cuánto, a qué costo máximo y con qué capital.
+Link: https://pollotojojoseantonio-ai.github.io/precios-burdah/motor/ · No afecta a la app de precios (raíz del repo).
+
+## Arquitectura (fase 1, costo $0)
+| Capa | Qué es | Dónde corre |
+|---|---|---|
+| Motor (`engine.js`) | Funciones puras: rentabilidad económica, flujo de caja, pronóstico, cantidades, score 0-100, decisión, cartera de capital, negociación, informe | Navegador, Node (agentes) y pruebas |
+| Agentes de datos (`agentes/extraer_catalogo.py`) | Lee el reporte "Ventas AR" de ML + planillas de costos → catálogo sin datos personales | Sesión de Claude / PC |
+| Corrida de agentes (`agentes/ejecutar.mjs`) | Analiza, compara con la corrida anterior, arma alertas, hunter interno, informe e historial; cifra el paquete | Node: Claude o GitHub Actions (diario 06:30 ART) |
+| Datos publicados (`data/motor.enc`) | Paquete cifrado AES-256-GCM, clave derivada con PBKDF2-SHA256 600.000 iteraciones | Repo público: sin la clave es ilegible |
+| App (`index.html`, `app.js`) | Dashboard, oportunidades, productos, compras, proveedores, inventario, alertas, agentes, informe, configuración | Navegador (celular/PC); base local IndexedDB + respaldo cifrado |
+
+## Reglas fiscales del motor
+Precio y cargos ML finales con IVA; costo de mercadería neto. Bolsillo = venta + bonificación Flex − comisión − cargo fijo − cuotas − publicidad − envío − cadete − Full − IVA neto (débito − crédito ML/envío/JMK) − IIBB 4,67% s/neto − embalaje − mercadería − devoluciones − estructura 13,96% s/costo. Reserva Ganancias 35%. El IVA de compra sólo entra en el flujo de caja (por defecto no vuelve, por el saldo técnico a favor). Retenciones = pago a cuenta. Validado contra la calculadora ¿Lo compro? al centavo (5.000 casos).
+
+## Score (pesos configurables)
+Demanda 20 · Margen neto 20 · Rotación 15 · Competencia 10 · Riesgo 10 · Capital 10 · Proveedor 5 · Tendencia 5 · Diferenciación 5. Un componente sin dato suma parcial y baja la confianza; la decisión usa score + confianza + reglas duras (margen mínimo 10%, regla 6× para productos nuevos, importación sin revisión regulatoria nunca es COMPRAR, nivel 4 de autonomía bloqueado).
+
+## Actualizar datos
+```
+python3 -I motor/agentes/extraer_catalogo.py VENTAS.xlsx costos-privado.json ajustes.json /tmp/catalogo.json
+MOTOR_CLAVE=... node motor/agentes/ejecutar.mjs /tmp/catalogo.json motor/data/motor.enc
+node motor/tests/engine.test.js
+```
+
+## Fase 2 (requiere cuentas de Jose)
+1. App de desarrollador de Mercado Libre (developers.mercadolibre.com.ar) → secretos `ML_CLIENT_ID`, `ML_CLIENT_SECRET`, `ML_REFRESH_TOKEN`: órdenes y stock en vivo, más vendidos por categoría, precios y cantidad de competidores, tendencias.
+2. Secreto `MOTOR_CLAVE` en GitHub para la corrida diaria sin intervención.
+3. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
+4. Base compartida entre dispositivos (Supabase gratis) si hace falta que empleados carguen cotizaciones.

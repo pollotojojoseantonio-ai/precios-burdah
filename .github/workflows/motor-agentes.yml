@@ -1,0 +1,33 @@
+name: Motor de compras - corrida diaria de agentes
+on:
+  schedule:
+    - cron: '30 9 * * *'   # 06:30 hora Argentina
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: motor-agentes
+jobs:
+  agentes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Verificar clave
+        id: k
+        env: { MOTOR_CLAVE: '${{ secrets.MOTOR_CLAVE }}' }
+        run: if [ -z "$MOTOR_CLAVE" ]; then echo "Falta el secreto MOTOR_CLAVE; no se corre."; echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - name: Pruebas del motor
+        if: steps.k.outputs.ok == '1'
+        run: node motor/tests/engine.test.js
+      - name: Correr agentes (re-análisis, monitoreo, alertas, informe)
+        if: steps.k.outputs.ok == '1'
+        env: { MOTOR_CLAVE: '${{ secrets.MOTOR_CLAVE }}' }
+        run: node motor/agentes/ejecutar.mjs - motor/data/motor.enc
+      - name: Publicar
+        if: steps.k.outputs.ok == '1'
+        run: |
+          git config user.name "motor-agentes"; git config user.email "actions@users.noreply.github.com"
+          git add motor/data/motor.enc
+          git diff --cached --quiet || (git commit -m "Motor: corrida diaria $(date -u +%F)" && git push)
