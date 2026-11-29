@@ -222,18 +222,25 @@
 
   /* -------- Investigar producto nuevo (foto / link / texto) -------- */
   function invCoef() { return S.L.invCoef != null ? S.L.invCoef : 3868.24; }
+  var KEY_GEM = 'burdah-motor-gemini';
+  function iaActiva() { return ls.get('burdah-motor-ia') || 'gemini'; }
   function vistaInvestigar() {
-    var key = ls.get(KEY_API), hist = S.L.investigaciones || [];
-    var h = '<div class="card"><h2>Investigar un producto nuevo</h2><p class="small mute">Sacale una foto, pegá el link (Alibaba, 1688, Mercado Libre, Temu, Instagram…) o describilo. Claude lo identifica y busca en la web: publicaciones y precios en Mercado Libre Argentina, cuánto se vende, proveedores con precio FOB, NCM y requisitos de importación. Después el motor aplica tus reglas (precio ≥ ' + S.cfg.objetivos.multiploCosto + '× costo, margen mínimo ' + S.cfg.objetivos.margenMinimoPct + '%, ML, IVA, IIBB, estructura ' + S.cfg.producto.estructuraPct + '%) y da el veredicto. Tarda 1 a 3 minutos.</p>';
-    if (!key) h += '<div class="card" style="background:var(--warnb)"><b>Falta la clave de API de Claude.</b> Creala en <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API Keys</a> (necesita saldo cargado) y pegala acá. Queda guardada sólo en este dispositivo, no en GitHub ni en los datos.<div class="form" style="margin-top:8px"><label class="f">Clave (empieza con sk-ant-)<input type="password" id="invKey" autocomplete="off"></label><div style="align-self:end"><button class="btn pri" data-act="invGuardarKey">Guardar clave</button></div></div></div>';
+    var ia = iaActiva(), key = ls.get(ia === 'claude' ? KEY_API : KEY_GEM), hist = S.L.investigaciones || [];
+    var h = '<div class="card"><h2>Investigar un producto nuevo</h2><p class="small mute">Sacale una foto, pegá el link (Alibaba, 1688, Mercado Libre, Temu, Instagram…) o describilo. La IA lo identifica y lee Mercado Libre Argentina y Alibaba para traer precios, vendidos y precio de fábrica, más NCM y requisitos. Después <b>el motor</b> aplica tus reglas (precio ≥ ' + S.cfg.objetivos.multiploCosto + '× costo, margen mínimo ' + S.cfg.objetivos.margenMinimoPct + '%, ML, IVA, IIBB, estructura ' + S.cfg.producto.estructuraPct + '%) y da el veredicto.</p>' +
+      '<div class="form"><label class="f">IA<select id="invIA"><option value="gemini"' + (ia === 'gemini' ? ' selected' : '') + '>Gemini de Google (gratis, cupo diario)</option><option value="claude"' + (ia === 'claude' ? ' selected' : '') + '>Claude (pago por uso, más completo)</option></select></label></div>';
+    if (!key) h += ia === 'gemini'
+      ? '<div class="card" style="background:var(--warnb);margin-top:8px"><b>Falta la clave gratis de Gemini.</b> Entrá a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> con tu cuenta de Google, tocá <i>Create API key</i> y pegala acá. No pide tarjeta. Queda guardada sólo en este dispositivo. Ojo: en el plan gratis Google puede usar lo que le mandás para mejorar sus productos; el motor sólo le manda la foto, el link y la descripción, nunca tus costos ni ventas.<div class="form" style="margin-top:8px"><label class="f">Clave de Gemini (empieza con AIza)<input type="password" id="invKey" autocomplete="off"></label><div style="align-self:end"><button class="btn pri" data-act="invGuardarKey">Guardar clave</button></div></div></div>'
+      : '<div class="card" style="background:var(--warnb);margin-top:8px"><b>Falta la clave de API de Claude.</b> Creala en <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API Keys</a> (necesita saldo cargado). Queda guardada sólo en este dispositivo.<div class="form" style="margin-top:8px"><label class="f">Clave (empieza con sk-ant-)<input type="password" id="invKey" autocomplete="off"></label><div style="align-self:end"><button class="btn pri" data-act="invGuardarKey">Guardar clave</button></div></div></div>';
     h += '<div class="form" style="margin-top:8px"><label class="f">Foto<input type="file" id="invFoto" accept="image/*"></label><label class="f">Link<input type="url" id="invLink" placeholder="https://…"></label><label class="f">Descripción (opcional)<input type="text" id="invTxt" placeholder="Ej. organizador de cubiertos de bambú extensible"></label><label class="f">Tu coeficiente: ARS de costo puesto por USD FOB<input type="number" step="any" id="invCoef" value="' + invCoef() + '"></label></div>' +
-      '<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="invIr"' + (key ? '' : ' disabled') + '>Investigar</button>' + (key ? '<button class="btn sm" data-act="invBorrarKey">Quitar clave</button>' : '') + '</div><div id="invProg" class="small mute" style="margin-top:8px"></div><div id="invRes"></div>';
+      '<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="invIr"' + (key ? '' : ' disabled') + '>Investigar' + (ia === 'gemini' ? ' gratis' : '') + '</button>' + (key ? '<button class="btn sm" data-act="invBorrarKey">Quitar clave</button>' : '') + '</div><div id="invProg" class="small mute" style="margin-top:8px"></div><div id="invRes"></div>';
+    h += '<details style="margin-top:10px"' + (key ? '' : ' open') + '><summary><b>Sin IA: calcular a mano</b> <span class="small mute">(gratis y sin límite)</span></summary><p class="small mute">Buscá el producto con los botones, mirá el precio en ML y el FOB del proveedor, y cargalos acá: el veredicto sale al instante con tus reglas.</p><div class="btns" id="manLinks"></div>' +
+      '<div class="form" style="margin-top:8px"><label class="f">Producto<input type="text" id="manNom" placeholder="Nombre"></label><label class="f">Precio de venta en ML (final)<input type="number" step="any" id="manP"></label><label class="f">FOB por unidad (USD)<input type="number" step="any" id="manFob"></label><label class="f">o costo neto en pesos (sin IVA)<input type="number" step="any" id="manC"></label><label class="f">Ventas estimadas u/mes<input type="number" step="any" id="manU"></label><label class="f">Cantidad mínima (MOQ)<input type="number" step="any" id="manMoq"></label></div><div id="manRes" style="margin-top:8px"></div><div class="btns"><button class="btn" data-act="manGuardar">Guardar como oportunidad</button></div></details>';
     if (hist.length) h += '<h3 style="margin-top:12px">Investigados (' + hist.length + ')</h3><div class="list">' + hist.map(function (x, i) { var v = x.eval; return '<div class="it" data-invver="' + i + '">' + (v ? scBox(v.score) : '') + '<div style="min-width:0;flex:1"><div class="t">' + esc(x.datos.producto.nombre) + '</div><div class="m">' + new Date(x.fecha).toLocaleDateString('es-AR') + (x.num.precios ? ' · ML ' + fm(x.num.precios.mediana) : '') + (x.num.costo ? ' · costo ' + fm(x.num.costo.v) : '') + '</div>' + (v ? '<div class="row" style="margin-top:4px;gap:6px">' + chipDec(v.decision) + '</div>' : '') + '</div></div>'; }).join('') + '</div>';
     h += '</div>';
     var cz = S.P.cazador && S.P.cazador.ultima;
     h += '<div class="card" style="margin-top:12px"><h2>Propuestos por el Cazador' + (cz ? ' (' + cz.items.length + ')' : '') + '</h2>';
-    if (!cz) h += '<p class="small mute">El Cazador busca solo productos nuevos lunes, miércoles y viernes a las 7:15: mira más vendidos y tendencias de ML en categorías afines a lo que ya vendés, busca el precio de fábrica y aplica tus reglas. Para activarlo hace falta cargar la misma clave de API de Claude como secreto <code>ANTHROPIC_API_KEY</code> en GitHub.</p>';
-    else h += '<p class="small mute">Corrida del ' + new Date(cz.fecha).toLocaleString('es-AR') + ' · costo aprox. USD ' + String(cz.costoUSD).replace('.', ',') + '. Precios de ML y de fábrica sacados de la web (ESTIMADO); demanda y NCM son estimaciones (INFERIDO). Tocá uno para ver el detalle.</p><div class="list">' + cz.items.map(function (x, i) { var v = x.eval; return '<div class="it" data-cazver="' + i + '">' + (v ? scBox(v.score) : '') + '<div style="min-width:0;flex:1"><div class="t">' + esc(x.datos.producto.nombre) + '</div><div class="m">' + (x.num.precios ? 'ML ' + fm(x.num.precios.mediana) : 'sin precio ML') + (x.num.costo ? ' · costo ' + fm(x.num.costo.v) + ' · ' + fn(r2(x.num.precios ? x.num.precios.mediana / x.num.costo.v : 0)) + '×' : '') + (x.datos.mercado.uMesEstimadas != null ? ' · ~' + fn(x.datos.mercado.uMesEstimadas) + ' u/mes' : '') + '</div>' + (v ? '<div class="row" style="margin-top:4px;gap:6px">' + chipDec(v.decision) + '</div>' : '') + '</div></div>'; }).join('') + '</div><div id="cazRes"></div>';
+    if (!cz) h += '<p class="small mute">El Cazador busca solo productos nuevos lunes, miércoles y viernes a las 7:15: mira más vendidos y tendencias de ML en categorías afines a lo que ya vendés, busca el precio de fábrica y aplica tus reglas. Para activarlo gratis, cargá tu clave de Gemini como secreto <code>GEMINI_API_KEY</code> en GitHub (Settings → Secrets and variables → Actions).</p>';
+    else h += '<p class="small mute">Corrida del ' + new Date(cz.fecha).toLocaleString('es-AR') + ' · ' + (cz.ia === 'gemini' ? 'Gemini (gratis)' : 'costo aprox. USD ' + String(cz.costoUSD).replace('.', ',')) + '. Precios de ML y de fábrica sacados de la web (ESTIMADO); demanda y NCM son estimaciones (INFERIDO). Tocá uno para ver el detalle.</p><div class="list">' + cz.items.map(function (x, i) { var v = x.eval; return '<div class="it" data-cazver="' + i + '">' + (v ? scBox(v.score) : '') + '<div style="min-width:0;flex:1"><div class="t">' + esc(x.datos.producto.nombre) + '</div><div class="m">' + (x.num.precios ? 'ML ' + fm(x.num.precios.mediana) : 'sin precio ML') + (x.num.costo ? ' · costo ' + fm(x.num.costo.v) + ' · ' + fn(r2(x.num.precios ? x.num.precios.mediana / x.num.costo.v : 0)) + '×' : '') + (x.datos.mercado.uMesEstimadas != null ? ' · ~' + fn(x.datos.mercado.uMesEstimadas) + ' u/mes' : '') + '</div>' + (v ? '<div class="row" style="margin-top:4px;gap:6px">' + chipDec(v.decision) + '</div>' : '') + '</div></div>'; }).join('') + '</div><div id="cazRes"></div>';
     return h + '</div>';
   }
   function cazItem(cz, i) { var it = cz.items[i]; return { cazador: true, datos: it.datos, num: it.num, eval: it.eval, fuentes: [], informe: '', fecha: cz.fecha + ':' + i }; }
@@ -257,14 +264,15 @@
     var im = d.importacion;
     h += '<p class="small"><b>Importación:</b> NCM probable ' + esc(im.ncm || 'sin dato') + (im.derechoPct != null ? ', derecho ~' + fn(im.derechoPct) + '%' : '') + (im.pesoKg != null ? ', ' + fn(im.pesoKg) + ' kg/u' : '') + ' (INFERIDO: confirmalo con tu despachante).' + (im.requisitos.length ? ' <b>Requisitos:</b> ' + esc(im.requisitos.join('; ')) + '.' : '') + '</p>';
     if (d.riesgos.length) h += '<p class="small"><b>Riesgos:</b> ' + esc(d.riesgos.join(' · ')) + '</p>';
-    h += '<p class="small"><b>Resumen de Claude:</b> ' + esc(d.resumen) + '</p>';
+    h += '<p class="small"><b>Resumen de la IA:</b> ' + esc(d.resumen) + '</p>';
     if (x.informe) h += '<details><summary class="small">Informe completo y ' + x.fuentes.length + ' fuentes</summary><pre class="rep" style="white-space:pre-wrap">' + esc(x.informe) + '</pre><ul class="small">' + x.fuentes.map(function (f) { return '<li><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.titulo) + '</a></li>'; }).join('') + '</ul></details>';
-    if (x.uso) h += '<p class="small mute">Investigado con ' + esc(x.modelo) + ' · ' + x.uso.busquedas + ' búsquedas · costo aprox. USD ' + String(IV.costoUSD(x.uso)).replace('.', ',') + '.</p>';
+    if (x.notas && x.notas.length) h += '<p class="small warn">' + esc(x.notas.join(' ')) + '</p>';
+    if (x.uso) h += '<p class="small mute">Investigado con ' + esc(x.modelo) + (x.proveedorIA === 'gemini' ? ' · ' + (x.uso.pedidos || 0) + ' pedidos del cupo gratis del día' : ' · ' + x.uso.busquedas + ' búsquedas · costo aprox. USD ' + String(IV.costoUSD(x.uso)).replace('.', ',')) + '.</p>';
     h += x.cazador ? '<div class="btns"><button class="btn pri" data-act="cazGuardar" data-i="' + idx + '">Guardar como oportunidad</button></div></div>' : '<div class="btns"><button class="btn pri" data-act="invGuardar" data-i="' + idx + '">Guardar como oportunidad</button><button class="btn" data-act="invBorrar" data-i="' + idx + '">Borrar</button></div></div>';
     return h;
   }
   function correrInvestigacion() {
-    var key = ls.get(KEY_API); if (!key) { toast('Falta la clave de API'); return; }
+    var ia = iaActiva(), key = ls.get(ia === 'claude' ? KEY_API : KEY_GEM); if (!key) { toast('Falta la clave'); return; }
     var file = $('#invFoto').files[0], link = $('#invLink').value.trim(), txt = $('#invTxt').value.trim();
     var coef = Number($('#invCoef').value) || null; if (coef !== invCoef()) { S.L.invCoef = coef; guardarLocal(); }
     if (!file && !link && !txt) { toast('Cargá una foto, un link o una descripción'); return; }
@@ -272,7 +280,7 @@
     var paso = function (t) { log.push(t); prog.innerHTML = '<b>Investigando…</b><br>' + log.slice(-6).map(esc).join('<br>'); };
     paso('Preparando el pedido');
     (file ? IV.prepararImagen(file) : Promise.resolve(null)).then(function (img) {
-      return IV.investigar({ apiKey: key, imagen: img, link: link, texto: txt }, paso);
+      return (ia === 'claude' ? IV.investigar : IV.investigarGemini)({ apiKey: key, imagen: img, link: link, texto: txt }, paso);
     }).then(function (r) {
       r.num = IV.aNumeros(r.datos, S.cfg, { coeficiente: coef });
       var v = r.num.raw.precio !== '' && r.num.raw.costo !== '' ? evalInvestigacion(r).e : null;
@@ -283,10 +291,30 @@
       prog.innerHTML = ''; btn.disabled = false; $('#invRes').innerHTML = pintarInvestigacion(r, 0);
     }).catch(function (e) {
       btn.disabled = false;
-      var m = e && e.status === 401 ? 'La clave de API no es válida.' : e && e.status === 429 ? 'Claude está con mucha demanda o se terminó el saldo/límite de tu cuenta. Probá en un rato.' : e && e.status === 400 && /credit|balance/i.test(e.message || '') ? 'Tu cuenta de Claude no tiene saldo: cargalo en console.anthropic.com → Billing.' : (e && e.message) || 'Error';
+      var m = ia === 'gemini' ? (e && e.message) || 'Error' : e && e.status === 401 ? 'La clave de API no es válida.' : e && e.status === 429 ? 'Claude está con mucha demanda o se terminó el saldo/límite de tu cuenta. Probá en un rato.' : e && e.status === 400 && /credit|balance/i.test(e.message || '') ? 'Tu cuenta de Claude no tiene saldo: cargalo en console.anthropic.com → Billing.' : (e && e.message) || 'Error';
       prog.innerHTML = '<span class="bad"><b>No se pudo investigar.</b> ' + esc(m) + '</span>';
     });
   }
+
+  function manualCalc() {
+    var g = function (id) { var v = $('#' + id).value; return v === '' ? null : Number(v); };
+    var P = g('manP'), fob = g('manFob'), c = g('manC'), u = g('manU'), coef = Number($('#invCoef').value) || invCoef();
+    var nom = $('#manNom').value.trim() || $('#invTxt').value.trim();
+    $('#manLinks').innerHTML = nom ? linksProveedores(nom) : '<span class="small mute">Escribí el nombre del producto para ver los botones de búsqueda.</span>';
+    var costo = c != null ? c : fob != null ? r2(fob * coef) : null;
+    if (!P) { $('#manRes').innerHTML = ''; S._man = null; return; }
+    var cm = M.costoMaximo(P, { costo: 0 }, S.cfg), h = '<p class="small"><b>A ' + fm(P) + ' podés pagar como máximo:</b> ' + fm(cm.porMultiplo) + ' (regla ' + S.cfg.objetivos.multiploCosto + '×) = <b>USD ' + String(r2(cm.porMultiplo / coef)).replace('.', ',') + ' FOB</b> · por margen ' + S.cfg.objetivos.margenMinimoPct + '%: ' + fm(cm.porMargen) + '.</p>';
+    S._man = { nombre: nom || 'Producto calculado a mano', costo: costo, moneda: 'ARS', iva: 'sin', precio: P, uMes: u != null ? u : '', fuenteDem: 'Estimación propia', moq: g('manMoq') || '', importacion: c == null && fob != null };
+    if (costo) {
+      var e = M.evaluar(construirNuevo(S._man, 'man'), S.cfg), uu = e.unitario;
+      h += '<div class="row" style="gap:10px;align-items:center">' + scBox(e.score) + '<div>' + chipDec(e.decision) + '<div class="small">' + fm(P) + ' ÷ ' + fm(costo) + ' = <b>' + fn(r2(P / costo)) + '×</b> · te queda ' + fm(uu.bolsillo) + ' por venta (' + fp(uu.margenNetoPct) + ' neto)</div><div class="small mute">' + esc(e.motivo) + '</div></div></div>';
+    }
+    $('#manRes').innerHTML = h;
+  }
+  AFTER.oportunidades = function () {
+    var sel = $('#invIA'); if (sel) sel.addEventListener('change', function () { ls.set('burdah-motor-ia', sel.value); ir('oportunidades'); });
+    $$('#manNom,#manP,#manFob,#manC,#manU,#manMoq,#invCoef,#invTxt').forEach(function (x) { x.addEventListener('input', manualCalc); }); manualCalc();
+  };
 
   VISTAS.catalogo = function () {
     var q = S.filtro.q || '', d = S.filtro.d || '', o = S.filtro.o || 'score';
@@ -513,7 +541,7 @@
       ['Inventario', 'Pronóstico de demanda, punto de reposición, stock de seguridad y cantidad a comprar.'],
       ['Hunter interno', 'Busca oportunidades en tu operación: escalar, recuperar quiebres, kits.'],
       ['Alertas', 'Prioriza por impacto en pesos y evita repetidas.']];
-    if (S.P.cazador) A.push(['Cazador', 'Claude busca en la web productos nuevos (más vendidos y tendencias de ML, precio de fábrica) y el motor los evalúa con tus reglas.']);
+    if (S.P.cazador) A.push(['Cazador', 'La IA lee los más vendidos de ML, propone productos que no tenés y el motor los evalúa con tus reglas.']);
     var conML = !!(S.P.mercado && S.P.mercado.ultimaSync);
     if (conML) A = [['ML ventas', 'Suma las órdenes nuevas desde la API oficial.'], ['ML stock', 'Stock de cada publicación activa (incluye Full).'], ['Competencia', 'Vendedores y precios del mismo producto de catálogo.'], ['Mercado y tendencias', 'Más vendidos y búsquedas en tendencia de tus categorías.']].concat(A);
     var esp = [
@@ -521,7 +549,7 @@
       ['Competencia', 'Seguimiento de precios y publicaciones de competidores de tus productos.', 'Depende de la API de ML'],
       ['Tendencias', 'Google Trends, calendario comercial argentino (Hot Sale, CyberMonday, Día del Padre/Madre, Navidad, vuelta al colegio).', 'Fase 2'],
       ['Proveedores', 'Búsqueda y calificación de proveedores con verificación.', 'Activo: investigación con foto o link en Oportunidades y comparador de cotizaciones'],
-      ['Cazador', 'Busca solo productos nuevos 3 veces por semana con Claude y búsqueda web.', 'Falta el secreto ANTHROPIC_API_KEY en GitHub'],
+      ['Cazador', 'Busca solo productos nuevos 3 veces por semana con IA gratis (Gemini).', 'Falta el secreto GEMINI_API_KEY en GitHub'],
       ['Negociación', 'Precio objetivo, máximo aceptable y mensaje por estrategia.', 'Activo en la ficha de cada producto'],
       ['Importaciones', 'Costo puesto en depósito, aranceles y riesgos regulatorios.', 'Manual: requiere posición arancelaria (NCM) por producto']];
     var porNom = {}; log.forEach(function (l) { porNom[l.agente] = l; });
@@ -818,8 +846,9 @@
       cap: function () { S.L.config.capital = Object.assign({}, S.L.config.capital, { disponible: Number($('#capIn').value) || null }); guardarCfg('Capital disponible ' + $('#capIn').value); ir('compras'); },
       csvCartera: function () { var k = M.cartera(S.evals.concat(S.nuevos), S.cfg); descargar('orden-compra-sugerida.csv', '﻿sku;producto;cantidad;capital_con_iva;ganancia_esperada;roi_mensual\n' + k.items.map(function (x) { return [x.sku || '', '"' + (x.nombre || '').replace(/"/g, "'") + '"', x.cantidad, String(x.capital).replace('.', ','), String(x.gananciaEsperada).replace('.', ','), String(x.roiMensual).replace('.', ',')].join(';'); }).join('\n')); auditar('orden de compra', k.items.length + ' ítems'); },
       copiarInf: function () { copiar(S._informe); },
-      invGuardarKey: function () { var k = $('#invKey').value.trim(); if (!/^sk-ant-/.test(k)) { toast('La clave empieza con sk-ant-'); return; } ls.set(KEY_API, k); auditar('config', 'Clave de API de Claude cargada en este dispositivo'); ir('oportunidades'); },
-      invBorrarKey: function () { ls.set(KEY_API, null); auditar('config', 'Clave de API de Claude quitada'); ir('oportunidades'); },
+      invGuardarKey: function () { var k = $('#invKey').value.trim(), cl = iaActiva() === 'claude'; if (cl ? !/^sk-ant-/.test(k) : k.length < 20) { toast(cl ? 'La clave empieza con sk-ant-' : 'Esa clave parece incompleta'); return; } ls.set(cl ? KEY_API : KEY_GEM, k); auditar('config', 'Clave de ' + (cl ? 'Claude' : 'Gemini') + ' cargada en este dispositivo'); ir('oportunidades'); },
+      manGuardar: function () { if (!S._man || !S._man.costo) { toast('Cargá precio de ML y FOB o costo'); return; } var o = construirNuevo(S._man); S.L.oportunidades.unshift(o); auditar('producto nuevo', o.nombre + ' (a mano)'); guardarLocal(); recalcular(); abrirFicha(o.id); },
+      invBorrarKey: function () { var cl = iaActiva() === 'claude'; ls.set(cl ? KEY_API : KEY_GEM, null); auditar('config', 'Clave de ' + (cl ? 'Claude' : 'Gemini') + ' quitada'); ir('oportunidades'); },
       invIr: function () { correrInvestigacion(); },
       invGuardar: function () { var x = S.L.investigaciones[+t.closest('[data-act]').dataset.i]; var o = construirNuevo(x.num.raw); o.investigacion = { fecha: x.fecha, confianza: x.datos.confianza, resumen: x.datos.resumen }; S.L.oportunidades.unshift(o); auditar('producto nuevo', o.nombre + ' (investigado)'); guardarLocal(); recalcular(); abrirFicha(o.id); },
       cazGuardar: function () { var x = cazItem(S.P.cazador.ultima, +t.closest('[data-act]').dataset.i); var o = construirNuevo(x.num.raw); o.investigacion = { fecha: S.P.cazador.ultima.fecha, confianza: x.datos.confianza, resumen: x.datos.resumen, cazador: true }; S.L.oportunidades.unshift(o); auditar('producto nuevo', o.nombre + ' (Cazador)'); guardarLocal(); recalcular(); abrirFicha(o.id); },

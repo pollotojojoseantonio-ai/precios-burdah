@@ -16,19 +16,20 @@ jobs:
     timeout-minutes: 40
     env:
       MOTOR_CLAVE: ${{ secrets.MOTOR_CLAVE }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - name: Verificar secretos
         id: k
         run: |
-          if [ -z "$MOTOR_CLAVE" ] || [ -z "$ANTHROPIC_API_KEY" ]; then echo "Faltan MOTOR_CLAVE o ANTHROPIC_API_KEY: el cazador no corre."; echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+          if [ -z "$MOTOR_CLAVE" ] || { [ -z "$GEMINI_API_KEY" ] && [ -z "$ANTHROPIC_API_KEY" ]; }; then echo "Faltan MOTOR_CLAVE o una clave de IA (GEMINI_API_KEY gratis o ANTHROPIC_API_KEY): el cazador no corre."; echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
       - uses: actions/checkout@v4
         if: steps.k.outputs.ok == '1'
       - uses: actions/setup-node@v4
         if: steps.k.outputs.ok == '1'
         with: { node-version: '22' }
-      - name: Instalar SDK de Claude
-        if: steps.k.outputs.ok == '1'
+      - name: Instalar SDK de Claude (sólo si se usa Claude)
+        if: steps.k.outputs.ok == '1' && env.GEMINI_API_KEY == ''
         run: npm ci --prefix motor/agentes --no-audit --no-fund
       - name: Buscar productos nuevos
         if: steps.k.outputs.ok == '1'
