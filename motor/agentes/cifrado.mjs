@@ -16,3 +16,10 @@ export function descifrar(txt, clave) {
   const plain = Buffer.concat([d.update(all.subarray(0, all.length - 16)), d.final()]);
   return JSON.parse((o.gzip ? gunzipSync(plain) : plain).toString());
 }
+
+// Abre el paquete con MOTOR_CLAVE y devuelve { datos, clave } (la clave que funcionó, para volver a cifrar con la misma) tolerando espacios o saltos de línea pegados al cargar el secreto.
+export function abrir(txt, clave) {
+  const prob = [...new Set([clave, String(clave || '').trim()])].filter(Boolean);
+  for (const c of prob) { try { return { datos: descifrar(txt, c), clave: c }; } catch (e) { /* probar la siguiente */ } }
+  throw new Error('MOTOR_CLAVE no coincide con la clave del Motor (no se pudieron abrir los datos cifrados). Revisá el secreto en GitHub: tiene que ser exactamente la misma clave con la que abrís el Motor.');
+}

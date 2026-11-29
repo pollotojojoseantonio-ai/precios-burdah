@@ -3,16 +3,17 @@
 // Lee el paquete cifrado (catálogo real), agrega "cazador" con los candidatos y lo vuelve a cifrar.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { cifrar, descifrar } from './cifrado.mjs';
+import { cifrar, descifrar, abrir } from './cifrado.mjs';
 const require = createRequire(import.meta.url);
 const M = require('../engine.js');
 const IV = require('../investigar.js')(M);
 
 const [, , archivo, cant] = process.argv;
-const clave = process.env.MOTOR_CLAVE;
+let clave = process.env.MOTOR_CLAVE;
 const GEM = process.env.GEMINI_API_KEY, CLA = process.env.ANTHROPIC_API_KEY;
 if (!clave || (!GEM && !CLA)) { console.log('Falta MOTOR_CLAVE o una clave de IA (GEMINI_API_KEY gratis o ANTHROPIC_API_KEY): el cazador no corre.'); process.exit(0); }
-const paquete = descifrar(readFileSync(archivo, 'utf8'), clave);
+let paquete;
+try { ({ datos: paquete, clave } = abrir(readFileSync(archivo, 'utf8'), clave)); } catch (e) { console.error(e.message); process.exit(1); }
 const cfg = M.configBase();
 const coef = Number(process.env.COEFICIENTE_IMPORTACION) || 3868.24;
 const t0 = Date.now();

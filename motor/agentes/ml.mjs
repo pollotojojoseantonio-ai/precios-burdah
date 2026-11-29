@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { cifrar, descifrar } from './cifrado.mjs';
+import { cifrar, descifrar, abrir } from './cifrado.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 export const TOKEN_FILE = join(AQUI, '..', 'data', 'ml-token.enc');
@@ -229,7 +229,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (cmd === 'conectar') {
     cli.conectar(a).then(t => console.log('Mercado Libre conectado. Usuario', t.user, '· permisos:', t.scope)).catch(e => { console.error(e.message); process.exit(1); });
   } else if (cmd === 'sync') {
-    const paquete = descifrar(readFileSync(a, 'utf8'), process.env.MOTOR_CLAVE);
+    let paquete;
+    try { paquete = abrir(readFileSync(a, 'utf8'), process.env.MOTOR_CLAVE).datos; } catch (e) { console.error(e.message); process.exit(1); }
     sincronizar(cli, paquete).then(r => {
       writeFileSync(b, JSON.stringify({ meta: paquete.meta, catalogo: paquete.catalogo, diario: paquete.diario, mercado: paquete.mercado }));
       r.pasos.forEach(p => console.log(`${p.agente}: ${p.estado} · ${p.resumen || p.error} (${p.ms} ms)`));
