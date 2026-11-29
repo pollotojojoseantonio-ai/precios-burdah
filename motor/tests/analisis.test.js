@@ -31,4 +31,13 @@ t('auditor: costo mayor al precio y comisión atípica', () => {
   const ev = M.analizarCatalogo(cat, cfg).evals; const r = A.auditarDatos(cat, { A: ev[0] });
   assert.ok(r.find(x => x.tipo === 'Costo mayor al precio neto')); assert.ok(r.find(x => x.tipo === 'Comisión atípica'));
 });
+t('precio óptimo: con demanda poco sensible conviene subir, con muy sensible bajar, sin salir del rango probado', () => {
+  const base = { sku: 'E', titulo: 'E', familia: 'X', costo: 2000, precio: 12000, u30: 60, u90: 180, u90prev: 170, meses: [] };
+  const ev = M.analizarCatalogo([base], cfg).evals[0];
+  const sube = A.precioOptimo(Object.assign({ elast: { b: -0.5, r2: 0.6, n: 30, pMin: 9000, pMax: 14500 } }, base), ev, cfg);
+  assert.strictEqual(sube.direccion, 'subir'); assert.ok(sube.precioOptimo <= 14500 + 99 && sube.precioOptimo <= 12000 * 1.2 + 99); assert.ok(sube.mejora > 0);
+  const baja = A.precioOptimo(Object.assign({ elast: { b: -5, r2: 0.6, n: 30, pMin: 9000, pMax: 14500 } }, base), ev, cfg);
+  assert.strictEqual(baja.direccion, 'bajar'); assert.ok(baja.precioOptimo >= 9000);
+  assert.strictEqual(A.precioOptimo(Object.assign({ elast: { b: -2, r2: 0.1, n: 30, pMin: 9000, pMax: 14500 } }, base), ev, cfg), null);
+});
 console.log(`\n${ok} pruebas de análisis OK`);

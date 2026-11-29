@@ -32,7 +32,7 @@ node motor/tests/engine.test.js
 - Pruebas: `node motor/tests/ml.test.mjs` (API simulada).
 
 ## Análisis (`analisis.js`)
-Calendario comercial argentino (fechas móviles calculadas; Hot Sale, CyberMonday y vuelta al colegio marcadas como estimadas), estacionalidad por SKU y familia sobre los 12 meses reales (alerta "Se viene temporada" con unidades y capital), rentabilidad por familia y por compra/proveedor, proyección vs. realidad de cada compra registrada, calculadora de importación (costo vs. crédito fiscal y pagos a cuenta) y auditor de datos.
+Calendario comercial argentino (fechas móviles calculadas; Hot Sale, CyberMonday y vuelta al colegio marcadas como estimadas), estacionalidad por SKU y familia sobre los 12 meses reales (alerta "Se viene temporada" con unidades y capital), rentabilidad por familia y por compra/proveedor, proyección vs. realidad de cada compra registrada, calculadora de importación (costo vs. crédito fiscal y pagos a cuenta), auditor de datos y precio que más ganancia deja (elasticidad medida con ventas semanales: ln u = a + b·ln p + c·semana; sólo dentro del rango probado y ±20%).
 
 ## Próximas fases
 1. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
