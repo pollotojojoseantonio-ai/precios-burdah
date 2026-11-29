@@ -43,6 +43,11 @@ En Proveedores: importa respuestas de proveedores (CSV con encabezados en españ
 ## Plan de compras y caja (`plancaja.js`)
 En Compras: toma todo lo que el motor recomienda comprar y simula la caja día a día (pago al proveedor con IVA, depósito de ML a los días de liberación, envíos y embalaje, IVA neto e IIBB al mes siguiente). Sin capital, informa cuánta plata hace falta y cuándo es el peor momento; con capital, escalona los pedidos (de a 7 días, por prioridad) para que la caja nunca baje de la reserva de liquidez. No incluye gastos fijos.
 
+## Investigar productos nuevos (`investigar.js`, `agentes/cazador.mjs`)
+- **Investigar (Oportunidades):** foto, link o descripción → Claude (`claude-opus-5-5`, búsqueda y lectura web) identifica el producto y junta publicaciones y precios de ML Argentina, señales de demanda, precios FOB/mayoristas, NCM y requisitos, con URL de cada dato. Un segundo paso lo pasa a JSON con esquema estricto. El **veredicto lo calcula el motor** (regla 6×, margen, ML, IVA, IIBB, estructura), no la IA. La clave de API se guarda sólo en el dispositivo (localStorage) y el SDK oficial va empaquetado en `vendor/` (sin CDN). Fallback de modelo del lado del servidor activado (`fallbacks: "default"`).
+- **Cazador (workflow `motor-cazador.yml`, lun/mié/vie 07:15 ART):** con el secreto `ANTHROPIC_API_KEY`, propone productos nuevos que no están en el catálogo y guarda el resultado cifrado en `motor.enc` (`cazador`). Sin el secreto no corre.
+- Qué no hace sin IA: identificar una foto ni leer páginas de terceros. Sin la API de ML, los precios de ML salen de la web (ESTIMADO); con la API se podrán verificar.
+
 ## Próximas fases
 1. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
 2. Base compartida entre dispositivos (Supabase gratis) si hace falta que empleados carguen cotizaciones.
