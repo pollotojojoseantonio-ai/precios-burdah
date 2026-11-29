@@ -26,7 +26,7 @@ jobs:
           if [ -n "$ML_CLIENT_SECRET" ] && [ -f motor/data/ml-token.enc ]; then echo "ml=1" >> $GITHUB_OUTPUT; else echo "Mercado Libre sin conectar: sólo re-análisis."; echo "ml=0" >> $GITHUB_OUTPUT; fi
       - name: Pruebas
         if: steps.k.outputs.ok == '1'
-        run: node motor/tests/engine.test.js && node motor/tests/ml.test.mjs
+        run: node motor/tests/engine.test.js && node motor/tests/analisis.test.js && node motor/tests/ml.test.mjs
       - name: Sincronizar Mercado Libre (ventas, stock, competencia, más vendidos, tendencias)
         if: steps.k.outputs.ml == '1'
         run: node motor/agentes/ml.mjs sync motor/data/motor.enc "$RUNNER_TEMP/catalogo.json"

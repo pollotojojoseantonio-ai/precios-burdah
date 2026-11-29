@@ -31,6 +31,9 @@ node motor/tests/engine.test.js
 - Corrida diaria: órdenes nuevas (sin duplicar, sobre la serie diaria del reporte), stock por SKU (variaciones y Full), competencia del mismo producto de catálogo (vendedores, mínimo, promedio, cambio), más vendidos de tus 12 categorías principales que no tenés, tendencias de búsqueda.
 - Pruebas: `node motor/tests/ml.test.mjs` (API simulada).
 
+## Análisis (`analisis.js`)
+Calendario comercial argentino (fechas móviles calculadas; Hot Sale, CyberMonday y vuelta al colegio marcadas como estimadas), estacionalidad por SKU y familia sobre los 12 meses reales (alerta "Se viene temporada" con unidades y capital), rentabilidad por familia y por compra/proveedor, proyección vs. realidad de cada compra registrada, calculadora de importación (costo vs. crédito fiscal y pagos a cuenta) y auditor de datos.
+
 ## Próximas fases
 1. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
 2. Base compartida entre dispositivos (Supabase gratis) si hace falta que empleados carguen cotizaciones.
