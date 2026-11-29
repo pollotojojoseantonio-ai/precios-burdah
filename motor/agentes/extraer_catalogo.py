@@ -46,6 +46,43 @@ def familia(sku):
     m = re.match(r'^([A-Z]{2,4})', norm(sku))
     return m[1] if m else 'OTROS'
 
+def elasticidad(xs, hasta):
+    """Elasticidad precio de la demanda con ventas semanales reales: ln(u) = a + b·ln(precio) + c·semana.
+    El término de semana absorbe tendencia e inflación. Sólo semanas con ventas (las semanas sin stock no cuentan)."""
+    import math
+    sem = collections.defaultdict(lambda: [0.0, 0.0])
+    for x in xs:
+        if x['tipo'] == 'cancelada' or not x['precio']: continue
+        k = (hasta - x['f']).days // 7
+        if k > 52: continue
+        sem[k][0] += x['u']; sem[k][1] += x['precio'] * x['u']
+    pts = [(k, u, pu / u) for k, (u, pu) in sem.items() if u > 0]
+    if len(pts) < 10: return None
+    precios = [p for _, _, p in pts]
+    if max(precios) / min(precios) < 1.08: return None
+    X = [(1.0, math.log(p), -k) for k, _, p in pts]; Y = [math.log(u) for _, u, _ in pts]
+    A = [[sum(a[i] * a[j] for a in X) for j in range(3)] for i in range(3)]
+    B = [sum(a[i] * y for a, y in zip(X, Y)) for i in range(3)]
+    try:
+        M = [row[:] + [b] for row, b in zip(A, B)]
+        for c in range(3):
+            piv = max(range(c, 3), key=lambda r: abs(M[r][c]))
+            if abs(M[piv][c]) < 1e-12: return None
+            M[c], M[piv] = M[piv], M[c]
+            for r in range(3):
+                if r != c:
+                    f = M[r][c] / M[c][c]
+                    M[r] = [M[r][i] - f * M[c][i] for i in range(4)]
+        beta = [M[i][3] / M[i][i] for i in range(3)]
+    except Exception:
+        return None
+    pred = [sum(b * a for b, a in zip(beta, xx)) for xx in X]
+    my = sum(Y) / len(Y)
+    sst = sum((y - my) ** 2 for y in Y); sse = sum((y - q) ** 2 for y, q in zip(Y, pred))
+    r2 = 1 - sse / sst if sst else 0
+    precios.sort()
+    return dict(b=round(beta[1], 3), r2=round(r2, 3), n=len(pts), pMin=round(precios[0], 2), pMax=round(precios[-1], 2), pMed=round(precios[len(precios) // 2], 2))
+
 def main(p_ventas, p_costos, p_ajustes, p_out):
     buscar = cargar_costos(p_costos, p_ajustes)
     wb = openpyxl.load_workbook(p_ventas, read_only=True, data_only=True)
@@ -119,7 +156,8 @@ def main(p_ventas, p_costos, p_ajustes, p_out):
             cancelPct=round((n_all - n_ok) / n_all * 100, 2) if n_all else 0,
             devPct=round(sum(1 for x in ok if x['tipo'] == 'devolucion') / n_ok * 100, 2) if n_ok else 0,
             logistica={k.replace('Mercado Envíos ', '').replace('Colecta de Mercado Envíos', 'Colecta'): v for k, v in formas.most_common(3)},
-            primera=min(x['f'] for x in xs).strftime('%d/%m/%Y'), ultima=ult['f'].strftime('%d/%m/%Y')))
+            primera=min(x['f'] for x in xs).strftime('%d/%m/%Y'), ultima=ult['f'].strftime('%d/%m/%Y'),
+            elast=elasticidad(xs, hasta)))
     out.sort(key=lambda s: -s['bruto365'])
     meta = dict(fuente='Reporte "Ventas AR" de Mercado Libre', desde=min(x['f'] for x in reg).strftime('%d/%m/%Y'), hasta=hasta.strftime('%d/%m/%Y %H:%M'),
                 meses=meses, filas=len(filas), registros=len(reg), skus=len(out), conCosto=sum(1 for s in out if s['costo'] is not None),

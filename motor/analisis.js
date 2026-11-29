@@ -148,5 +148,29 @@
     return out.sort(function (a, b) { return ord[a.gravedad] - ord[b.gravedad]; });
   }
 
-  return { MES: MES, eventos: eventos, estacionalidad: estacionalidad, proyeccionVsReal: proyeccionVsReal, importacion: importacion, porGrupo: porGrupo, auditarDatos: auditarDatos };
+  /* ---------------- Precio que más ganancia deja (elasticidad medida) ---------------- */
+  /** s.elast = {b, r2, n, pMin, pMax} medido con ventas semanales reales. Busca el precio que maximiza bolsillo × unidades,
+   * sólo dentro del rango de precios que ya probaste y a ±20% del actual (no extrapola). */
+  function precioOptimo(s, e, cfg) {
+    var el = s.elast, u = e && e.unitario;
+    if (!el || !u || !e.uMes || !(el.b < -0.2 && el.b > -6) || el.r2 < 0.25) return null;
+    var P0 = u.P, lo = Math.max(el.pMin, P0 * 0.8), hi = Math.min(el.pMax, P0 * 1.2);
+    if (hi <= lo) return null;
+    var op = { costo: u.mercaderia / u.q, logistica: u.logistica, comisionPct: s.comisionPct, envioAlto: s.envioAlto };
+    var gan = function (P) { var v = M.venta(P, op, cfg); var um = e.uMes * Math.pow(P / P0, el.b); return { P: P, um: um, g: v.bolsillo * um, margen: v.margenNetoPct }; };
+    var act = gan(P0), best = act;
+    for (var i = 0; i <= 80; i++) { var P = M.terminar99(lo + (hi - lo) * i / 80) ; if (P > hi + 99) continue; var x = gan(P); if (x.g > best.g) best = x; }
+    var conf = el.r2 >= 0.45 && el.n >= 20 ? 'media' : 'baja';
+    return { elasticidad: el.b, r2: el.r2, semanas: el.n, confianza: conf, precioActual: P0, gananciaActual: r2(act.g), uMesActual: r2(act.um),
+      precioOptimo: best.P, gananciaOptima: r2(best.g), uMesOptimo: r2(best.um), margenOptimo: r2(best.margen), mejora: r2(best.g - act.g),
+      direccion: best.P > P0 * 1.005 ? 'subir' : best.P < P0 * 0.995 ? 'bajar' : 'mantener', rango: [el.pMin, el.pMax],
+      lectura: (el.b > -1 ? 'Demanda poco sensible al precio' : el.b > -2.5 ? 'Demanda sensible al precio' : 'Demanda muy sensible al precio') + ' (cada 10% de suba, las ventas cambian ' + fp(r2((Math.pow(1.1, el.b) - 1) * 100)) + ').' };
+  }
+  function preciosOptimos(catalogo, evalsPorSku, cfg) {
+    var out = [];
+    catalogo.forEach(function (s) { var r = precioOptimo(s, evalsPorSku[s.sku], cfg); if (r && r.mejora > 0 && r.direccion !== 'mantener') { r.sku = s.sku; r.nombre = s.titulo; out.push(r); } });
+    return out.sort(function (a, b) { return b.mejora - a.mejora; });
+  }
+
+  return { MES: MES, precioOptimo: precioOptimo, preciosOptimos: preciosOptimos, eventos: eventos, estacionalidad: estacionalidad, proyeccionVsReal: proyeccionVsReal, importacion: importacion, porGrupo: porGrupo, auditarDatos: auditarDatos };
 });
