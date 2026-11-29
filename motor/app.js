@@ -1,7 +1,7 @@
 /* BURDAH · Motor de Compras — aplicación (navegador). Usa window.MotorCompras (engine.js). */
 (function () {
   'use strict';
-  var M = window.MotorCompras, AN = window.MotorAnalisis, CN = window.MotorCanales;
+  var M = window.MotorCompras, AN = window.MotorAnalisis, CN = window.MotorCanales, CQ = window.MotorCotizaciones;
   var fm = M.fmtM, fp = M.fmtPct, fn = M.fmtN, r2 = M.r2;
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
@@ -52,7 +52,7 @@
 
   /* ---------------- Estado ---------------- */
   var S = { P: null, demo: false, clave: null, cfg: M.configBase(), L: null, evals: [], byId: {}, res: null, nuevos: [], tab: 'inicio', filtro: {} };
-  var LOCAL0 = { config: {}, oportunidades: [], proveedores: [], stock: {}, decisiones: [], monitoreo: [], feedback: {}, descartadas: {}, auditoria: [] };
+  var LOCAL0 = { config: {}, oportunidades: [], proveedores: [], stock: {}, decisiones: [], monitoreo: [], feedback: {}, descartadas: {}, auditoria: [], cotizaciones: [] };
 
   function cargarLocal() {
     return DB.get(S.demo ? 'local-demo' : 'local', null).then(function (L) {
@@ -293,10 +293,60 @@
       var v = Object.keys(p.verif || {}).filter(function (k) { return p.verif[k]; });
       return '<tr><td><span class="chip">' + esc(p.calif) + '</span></td><td><b>' + esc(p.nombre) + '</b>' + (p.web ? '<br><a href="' + esc(/^https?:/.test(p.web) ? p.web : 'https://' + p.web) + '" target="_blank" rel="noopener">' + esc(p.web) + '</a>' : '') + '</td><td>' + esc(p.pais || '') + '</td><td>' + esc([p.contacto, p.whatsapp, p.email].filter(Boolean).join(' · ')) + '</td><td>' + esc(p.moq || '') + '</td><td>' + esc(p.leadDias || '') + '</td><td class="small">' + (v.length ? esc(v.join(', ')) : '<span class="warn">Nada verificado</span>') + '</td><td><button class="btn sm" data-delprov="' + i + '">Borrar</button></td></tr>';
     }).join('') + '</table></div>' : '<p class="mute">Sin proveedores cargados. Los de tus compras anteriores figuran como hoja de costo en cada producto.</p>') + '</div>';
+    h += vistaCotizaciones();
     h += '<div class="card" style="margin-top:12px"><h2>Buscar proveedores</h2><p class="small mute">Búsqueda asistida en fuentes públicas (se abre en otra pestaña; no se hace scraping).</p><div class="form"><label class="f">Producto<input type="text" id="bqProv" placeholder="Ej. organizador de zapatos 4 niveles"></label></div><div class="btns" style="margin-top:8px" id="bqLinks"></div></div>';
     return h;
   };
+  function vistaCotizaciones() {
+    var Q = S.L.cotizaciones || [], op = CQ.opciones(); if (S.L.cotOpc) op.tasaMensualPct = S.L.cotOpc.tasaMensualPct != null ? S.L.cotOpc.tasaMensualPct : op.tasaMensualPct;
+    var comp = CQ.comparar(Q, S.P.catalogo, S.porSku, S.cfg, op, S.L.proveedores);
+    var ahorro = comp.reduce(function (a, g) { return a + (g.mejor && g.mejor.ahorroMes > 0 ? g.mejor.ahorroMes : 0); }, 0);
+    var h = '<div class="card" style="margin-top:12px"><h2>Cotizaciones (' + Q.length + ')</h2><p class="small mute">Cargá las respuestas de los proveedores (planilla CSV o pegada desde Excel). Para cada producto el motor calcula el costo puesto en depósito sin IVA, cuánto te deja por venta, el lote y el capital, el costo de inmovilizar el dinero según anticipo y plazo de pago, y lo compara con lo que pagás hoy. Un proveedor calificado D o E nunca se recomienda.</p>' +
+      '<div class="btns"><label class="btn pri">Importar cotizaciones (CSV)<input type="file" id="impCot" accept=".csv,.txt" hidden></label><button class="btn" data-act="plantillaCot">Descargar planilla modelo</button>' + (Q.length ? '<button class="btn" data-act="borrarCot">Borrar todas</button>' : '') + '</div>' +
+      '<details style="margin-top:8px"><summary class="small">Pegar desde Excel</summary><textarea id="pegCot" rows="5" style="width:100%" placeholder="Copiá las filas con encabezado (sku, proveedor, precio, moneda, moq, entrega_dias, anticipo_pct, plazo_pago_dias, iva_incluido, origen, coeficiente…)"></textarea><button class="btn sm" data-act="pegarCot">Agregar</button></details>' +
+      '<div class="form" style="margin-top:8px"><label class="f">Costo del dinero inmovilizado %/mes <span class="small warn">(supuesto)</span><input type="number" step="any" id="cotTasa" value="' + op.tasaMensualPct + '"></label></div>';
+    if (comp.length) {
+      h += '<p style="margin-top:10px"><b>Más bolsillo si comprás a la mejor opción de cada producto: ' + fm(ahorro) + '/mes</b> <span class="small mute">(sólo donde mejora tu costo actual)</span></p>';
+      h += comp.map(function (g) {
+        var a = g.actual;
+        return '<div class="card" style="margin-top:10px;background:var(--bg)"><h3 style="margin:0 0 4px">' + (g.sku ? '<span data-open="sku:' + esc(g.sku) + '" style="cursor:pointer;text-decoration:underline">' + esc(g.sku) + '</span> ' : '<span class="chip">Nuevo</span> ') + esc((g.nombre || '').slice(0, 60)) + '</h3>' +
+          '<p class="small">' + (a ? 'Hoy: costo ' + fm(a.costo) + ' <span class="mute">(' + esc(a.hoja || '') + ')</span> · ' + fm(a.bolsillo) + ' por venta · ' + fp(a.margenPct) + (g.uMes != null ? ' · ' + fn(g.uMes) + ' u/mes' : '') : 'Sin costo actual para comparar') + '</p>' +
+          '<p class="' + (g.mejor && g.mejor.ahorroMes > 0 ? 'ok' : 'warn') + '"><b>' + esc(g.recomendacion) + '</b></p>' +
+          '<div class="tbl"><table><tr><th>Proveedor</th><th class="n">Costo puesto</th><th class="n">Bolsillo/venta</th><th class="n">Margen</th><th class="n">Lote</th><th class="n">Capital c/IVA</th><th class="n">Costo financiero</th><th class="n">Ganancia/mes</th><th>Riesgos y faltantes</th></tr>' + g.cotizaciones.map(function (x) {
+            var pv = x.proveedor;
+            return '<tr' + (x.estado !== 'ok' ? ' style="opacity:.6"' : '') + '><td><b>' + esc(x.q.proveedor) + '</b> ' + (pv.calif ? '<span class="chip">' + esc(pv.calif) + '</span>' : '') + '<br><span class="small mute">' + esc(x.q.moneda + ' ' + String(x.q.precio).replace('.', ',')) + (x.q.moq ? ' · MOQ ' + x.q.moq : '') + (x.q.entregaDias != null ? ' · ' + x.q.entregaDias + ' días' : '') + '</span></td>' +
+              '<td class="n">' + (x.costo != null ? fm(x.costo) + '<br><span class="small mute">' + esc(x.calidad) + '</span>' : '—') + '</td><td class="n' + (x.bolsillo < 0 ? ' bad' : '') + '">' + (x.bolsillo != null ? fm(x.bolsillo) : '—') + '</td><td class="n">' + (x.margenPct != null ? fp(x.margenPct) : '—') + '</td><td class="n">' + (x.Q || '—') + '</td><td class="n">' + (x.capital != null ? fm(x.capital) : '—') + '</td><td class="n">' + (x.financiero != null ? fm(x.financiero) + '<br><span class="small mute">' + x.diasFinanciados + ' días</span>' : '—') + '</td><td class="n">' + (x.gananciaMes != null ? fm(x.gananciaMes) : '—') + '</td>' +
+              '<td class="small">' + esc(x.faltan.map(function (f) { return 'Falta ' + f; }).concat(x.riesgos).join(' · ') || 'Sin observaciones') + '<br><span class="mute">' + esc(x.base || '') + '</span></td></tr>';
+          }).join('') + '</table></div></div>';
+      }).join('');
+    }
+    h += '</div>';
+    var cand = CQ.candidatosRFQ(S.P.catalogo, S.porSku, S.cfg, 30);
+    h += '<div class="card" style="margin-top:12px"><h2>Pedir cotización</h2><p class="small mute">Elegí productos y el motor arma el mensaje para mandar a varios proveedores, con la cantidad según tu venta (3 meses) y, si querés, tu precio objetivo (el menor entre lo que pagás hoy y el costo que te da tu margen mínimo). Nunca incluye tu precio de venta. Arriba están los que más pesan: mucha venta y costo alto, primero los de margen bajo.</p>' +
+      '<div class="form"><label class="f">Proveedor<select id="rfqOri"><option value="local">Mayorista local (ARS)</option><option value="importacion">Fábrica del exterior (USD FOB)</option></select></label><label class="f">Idioma<select id="rfqIdi"><option value="es">Español</option><option value="en">Inglés</option></select></label><label class="f">Coeficiente ARS por USD FOB (para el objetivo en dólares)<input type="number" step="any" id="rfqCoef" placeholder="Ej. 3868,24 de tu última importación"></label><label class="f" style="align-self:end"><span><input type="checkbox" id="rfqObj" checked> Incluir precio objetivo</span></label></div>' +
+      '<div class="tbl" style="margin-top:8px;max-height:320px;overflow:auto"><table><tr><th></th><th>Producto</th><th class="n">u/mes</th><th class="n">Costo hoy</th><th class="n">Objetivo</th><th class="n">Margen</th><th class="n">Cantidad</th></tr>' + cand.map(function (c, i) {
+        return '<tr><td><input type="checkbox" data-rfq="' + i + '"' + (i < 5 ? ' checked' : '') + '></td><td><b>' + esc(c.sku) + '</b> ' + esc((c.nombre || '').slice(0, 40)) + '</td><td class="n">' + fn(c.uMes) + '</td><td class="n">' + fm(c.costoActual) + '</td><td class="n">' + fm(c.objetivo) + '</td><td class="n' + (c.margenPct < S.cfg.objetivos.margenMinimoPct ? ' bad' : '') + '">' + fp(c.margenPct) + '</td><td class="n"><input type="number" data-rfqq="' + i + '" value="' + c.cantidad + '" style="width:80px"></td></tr>';
+      }).join('') + '</table></div>' +
+      '<textarea id="rfqTxt" rows="12" style="width:100%;margin-top:8px"></textarea><div class="btns"><button class="btn pri" data-act="rfqCopiar">Copiar mensaje</button><a class="btn" id="rfqWa" target="_blank" rel="noopener" href="#">Enviar por WhatsApp</a><button class="btn" data-act="rfqPlanilla">Planilla para que completen</button></div><p class="small mute">El motor no envía nada: copiás el mensaje y lo mandás vos. Las respuestas se importan arriba con la planilla.</p></div>';
+    S._rfqCand = cand;
+    return h;
+  }
+  function rfqSel() {
+    var o = { origen: $('#rfqOri').value, idioma: $('#rfqIdi').value, coeficiente: Number($('#rfqCoef').value) || null, conObjetivo: $('#rfqObj').checked };
+    var items = $$('[data-rfq]').filter(function (x) { return x.checked; }).map(function (x) { var c = S._rfqCand[+x.dataset.rfq]; return { sku: c.sku, nombre: c.nombre, objetivo: c.objetivo, cantidad: Number($('[data-rfqq="' + x.dataset.rfq + '"]').value) || c.cantidad }; });
+    return { o: o, items: items };
+  }
+  function agregarCot(txt, origen) {
+    var r = CQ.leerCSV(txt);
+    if (!r.filas.length) { toast('No se pudo leer: ' + r.errores.join('; ')); return; }
+    S.L.cotizaciones = (S.L.cotizaciones || []).concat(r.filas); auditar('cotizaciones', 'Importadas ' + r.filas.length + ' (' + origen + ')'); guardarLocal(); ir('proveedores');
+    toast(r.filas.length + ' cotizaciones cargadas' + (r.errores.length ? ' · ' + r.errores.length + ' filas con error' : ''));
+  }
   AFTER.proveedores = function () {
+    var pintRfq = function () { var x = rfqSel(); $('#rfqTxt').value = x.items.length ? CQ.rfqTexto(x.items, x.o) : ''; $('#rfqWa').href = 'https://wa.me/?text=' + encodeURIComponent($('#rfqTxt').value.slice(0, 3500)); };
+    $$('#rfqOri,#rfqIdi,#rfqCoef,#rfqObj,[data-rfq],[data-rfqq]').forEach(function (x) { x.addEventListener('change', pintRfq); x.addEventListener('input', pintRfq); }); pintRfq();
+    $('#impCot').addEventListener('change', function () { var f = this.files[0]; if (f) f.text().then(function (t) { agregarCot(t, f.name); }); });
+    $('#cotTasa').addEventListener('change', function () { S.L.cotOpc = { tasaMensualPct: Number(this.value) }; auditar('cotizaciones', 'Costo financiero ' + this.value + '%'); guardarLocal(); ir('proveedores'); });
     var inp = $('#bqProv'); var pint = function () { $('#bqLinks').innerHTML = linksProveedores(inp.value); }; inp.addEventListener('input', pint); pint();
   };
   function linksProveedores(q) {
@@ -667,7 +717,7 @@
       regDec: function () { var e = S.byId[id]; S.L.decisiones.unshift({ t: new Date().toISOString(), id: id, sku: ($('#rdS').value || '').toUpperCase().replace(/\s+/g, '') || null, nombre: e.nombre, decision: $('#rdDec').value, cantidad: Number($('#rdQ').value) || null, costo: Number($('#rdC').value) || null, nota: $('#rdN').value, proyeccion: { uMes: e.uMes, margenNetoPct: e.unitario && e.unitario.margenNetoPct, gananciaMes: e.gananciaMes, score: e.score, decisionMotor: e.decision } }); auditar('decisión', e.nombre + ': ' + $('#rdDec').value); guardarLocal(); toast('Decisión registrada'); },
       cap: function () { S.L.config.capital = Object.assign({}, S.L.config.capital, { disponible: Number($('#capIn').value) || null }); guardarCfg('Capital disponible ' + $('#capIn').value); ir('compras'); },
       csvCartera: function () { var k = M.cartera(S.evals.concat(S.nuevos), S.cfg); descargar('orden-compra-sugerida.csv', '﻿sku;producto;cantidad;capital_con_iva;ganancia_esperada;roi_mensual\n' + k.items.map(function (x) { return [x.sku || '', '"' + (x.nombre || '').replace(/"/g, "'") + '"', x.cantidad, String(x.capital).replace('.', ','), String(x.gananciaEsperada).replace('.', ','), String(x.roiMensual).replace('.', ',')].join(';'); }).join('\n')); auditar('orden de compra', k.items.length + ' ítems'); },
-      copiarInf: function () { copiar(S._informe); }, listaB2B: function () { descargar('lista-mayorista-burdah-' + new Date().toISOString().slice(0, 10) + '.csv', CN.listaMayoristaCSV(S._canales || [], S.cfg)); auditar('canales', 'Descarga lista mayorista'); }, resetCanales: function () { S.L.canales = {}; auditar('canales', 'Valores por defecto'); ir('canales'); }, copiarNeg: function () { copiar($('#negMsg').value); },
+      copiarInf: function () { copiar(S._informe); }, plantillaCot: function () { descargar('cotizaciones-modelo.csv', CQ.plantillaCSV()); }, borrarCot: function () { S.L.cotizaciones = []; auditar('cotizaciones', 'Borradas todas'); guardarLocal(); ir('proveedores'); }, pegarCot: function () { agregarCot($('#pegCot').value, 'pegado'); }, rfqCopiar: function () { copiar($('#rfqTxt').value); auditar('rfq', 'Mensaje copiado'); }, rfqPlanilla: function () { var x = rfqSel(); descargar('pedido-cotizacion-burdah.csv', CQ.rfqCSV(x.items, x.o)); }, listaB2B: function () { descargar('lista-mayorista-burdah-' + new Date().toISOString().slice(0, 10) + '.csv', CN.listaMayoristaCSV(S._canales || [], S.cfg)); auditar('canales', 'Descarga lista mayorista'); }, resetCanales: function () { S.L.canales = {}; auditar('canales', 'Valores por defecto'); ir('canales'); }, copiarNeg: function () { copiar($('#negMsg').value); },
       reanudar: function () { S.L.config.autonomia = Object.assign({}, S.L.config.autonomia, { detenido: false }); guardarCfg('Agentes reanudados'); ir(S.tab); },
       impEvaluar: function () { formNuevo({ id: 'n:' + Date.now().toString(36), tipo: 'nuevo', nombre: '', logistica: 'colecta', importacion: true, proveedor: { moq: Number(act.dataset.u) }, _raw: { costo: act.dataset.c, moneda: 'ARS', iva: 'sin' } }); },
       conectarML: function () {
