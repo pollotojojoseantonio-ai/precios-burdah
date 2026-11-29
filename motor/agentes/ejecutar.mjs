@@ -3,12 +3,12 @@
 //   catalogo.json: salida de extraer_catalogo.py. Con "-" reutiliza el catálogo del paquete anterior (re-análisis diario).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { cifrar, descifrar } from './cifrado.mjs';
+import { cifrar, descifrar, abrir } from './cifrado.mjs';
 const require = createRequire(import.meta.url);
 const M = require('../engine.js');
 
 const [, , entrada, salida] = process.argv;
-const clave = process.env.MOTOR_CLAVE;
+let clave = process.env.MOTOR_CLAVE;
 if (!clave || clave.length < 16) { console.error('Falta MOTOR_CLAVE (mínimo 16 caracteres)'); process.exit(1); }
 const ahora = new Date();
 const fechaAR = ahora.toLocaleString('es-AR', { timeZone: 'America/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
@@ -16,7 +16,7 @@ const log = [];
 const paso = (agente, fn) => { const t0 = Date.now(); try { const r = fn(); log.push({ agente, estado: 'ok', ms: Date.now() - t0, ...r }); return r; } catch (e) { log.push({ agente, estado: 'error', ms: Date.now() - t0, error: String(e && e.message || e) }); throw e; } };
 
 let previo = null;
-if (existsSync(salida)) { try { previo = descifrar(readFileSync(salida, 'utf8'), clave); } catch (e) { console.warn('No se pudo leer el paquete anterior:', e.message); } }
+if (existsSync(salida)) { try { ({ datos: previo, clave } = abrir(readFileSync(salida, 'utf8'), clave)); } catch (e) { console.error(e.message); process.exit(1); } }
 
 const datos = paso('Datos', () => {
   const d = entrada && entrada !== '-' ? JSON.parse(readFileSync(entrada, 'utf8')) : { meta: previo.meta, catalogo: previo.catalogo, diario: previo.diario, mercado: previo.mercado };
