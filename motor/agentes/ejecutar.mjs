@@ -64,7 +64,8 @@ const paquete = {
   version: 1, generado: ahora.toISOString(), generadoAR: fechaAR, motor: M.VERSION,
   meta: datos.meta, catalogo: datos.catalogo, diario: datos.diario || null, mercado: datos.mercado || null,
   analisis: { alertas: res.alertas.slice(0, 400), hunter: res.hunter.slice(0, 200), informe: inf, cambios, resumenSku },
-  agentes: [...(((datos.mercado && datos.mercado.pasos) || []).map(p => ({ ...p, fecha: datos.mercado.ultimaSync }))), ...log.map(({ r, d, out, ...x }) => x)], historial
+  agentes: [...(((datos.mercado && datos.mercado.pasos) || []).map(p => ({ ...p, fecha: datos.mercado.ultimaSync }))), ...log.map(({ r, d, out, ...x }) => x), ...(((previo && previo.agentes) || []).filter(a => a.agente === 'Cazador'))], historial,
+  cazador: (previo && previo.cazador) || null
 };
 writeFileSync(salida, cifrar(paquete, clave));
 console.log(inf.lineas.join('\n'));

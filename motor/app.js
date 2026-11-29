@@ -1,7 +1,8 @@
 /* BURDAH · Motor de Compras — aplicación (navegador). Usa window.MotorCompras (engine.js). */
 (function () {
   'use strict';
-  var M = window.MotorCompras, AN = window.MotorAnalisis, CN = window.MotorCanales, CQ = window.MotorCotizaciones, PC = window.MotorPlanCaja;
+  var M = window.MotorCompras, AN = window.MotorAnalisis, CN = window.MotorCanales, CQ = window.MotorCotizaciones, PC = window.MotorPlanCaja, IV = window.MotorInvestigar;
+  var KEY_API = 'burdah-motor-anthropic';
   var fm = M.fmtM, fp = M.fmtPct, fn = M.fmtN, r2 = M.r2;
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
@@ -202,7 +203,8 @@
     var f = S.filtro.op || 'todas';
     var hunter = S.res.hunter.filter(function (h) { return f === 'todas' || f === h.tipo; });
     var h = '<h1>Oportunidades</h1><p class="sub">Agente Hunter. Dentro de tu operación usa tus ventas reales; para productos nuevos evalúa lo que cargues o importes (listas de proveedores, ideas, links).</p>';
-    h += '<div class="card"><h2>Evaluar productos nuevos</h2><div class="btns"><button class="btn pri" data-act="nuevo">+ Cargar un producto</button><label class="btn">Importar lista (CSV / Excel)<input type="file" id="impLista" accept=".csv,.txt,.xlsx,.xls" hidden></label><button class="btn" data-act="plantilla">Descargar plantilla</button></div>' +
+    h += vistaInvestigar();
+    h += '<div class="card" style="margin-top:12px"><h2>Evaluar productos nuevos</h2><div class="btns"><button class="btn pri" data-act="nuevo">+ Cargar un producto</button><label class="btn">Importar lista (CSV / Excel)<input type="file" id="impLista" accept=".csv,.txt,.xlsx,.xls" hidden></label><button class="btn" data-act="plantilla">Descargar plantilla</button></div>' +
       '<p class="small mute">Columnas que entiende: producto, costo, moneda, iva (con/sin), pack, moq, proveedor, precio_venta (competencia), ventas_mes, vendedores, importado, link. Evalúa cientos de filas en segundos.</p>' +
       (S.nuevos.length ? '<div class="list">' + S.nuevos.slice().sort(function (a, b) { return b.score - a.score; }).map(function (e) { return itemEval(e, '<span class="chip">' + esc((e._o.proveedor && e._o.proveedor.nombre) || 'sin proveedor') + '</span>'); }).join('') + '</div>' : '<p class="mute">Todavía no cargaste productos nuevos.</p>') + '</div>';
     var mk = S.P.mercado;
@@ -217,6 +219,74 @@
       '<div class="list">' + hunter.slice(0, 120).map(function (o) { var e = S.byId['sku:' + o.sku]; return e ? itemEval(e, '<span class="chip">' + o.tipo + '</span>').replace('</div></div></div>', '<div class="small" style="margin-top:4px">' + esc(o.texto) + '</div></div></div></div>') : ''; }).join('') + '</div></div>';
     return h;
   };
+
+  /* -------- Investigar producto nuevo (foto / link / texto) -------- */
+  function invCoef() { return S.L.invCoef != null ? S.L.invCoef : 3868.24; }
+  function vistaInvestigar() {
+    var key = ls.get(KEY_API), hist = S.L.investigaciones || [];
+    var h = '<div class="card"><h2>Investigar un producto nuevo</h2><p class="small mute">Sacale una foto, pegá el link (Alibaba, 1688, Mercado Libre, Temu, Instagram…) o describilo. Claude lo identifica y busca en la web: publicaciones y precios en Mercado Libre Argentina, cuánto se vende, proveedores con precio FOB, NCM y requisitos de importación. Después el motor aplica tus reglas (precio ≥ ' + S.cfg.objetivos.multiploCosto + '× costo, margen mínimo ' + S.cfg.objetivos.margenMinimoPct + '%, ML, IVA, IIBB, estructura ' + S.cfg.producto.estructuraPct + '%) y da el veredicto. Tarda 1 a 3 minutos.</p>';
+    if (!key) h += '<div class="card" style="background:var(--warnb)"><b>Falta la clave de API de Claude.</b> Creala en <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API Keys</a> (necesita saldo cargado) y pegala acá. Queda guardada sólo en este dispositivo, no en GitHub ni en los datos.<div class="form" style="margin-top:8px"><label class="f">Clave (empieza con sk-ant-)<input type="password" id="invKey" autocomplete="off"></label><div style="align-self:end"><button class="btn pri" data-act="invGuardarKey">Guardar clave</button></div></div></div>';
+    h += '<div class="form" style="margin-top:8px"><label class="f">Foto<input type="file" id="invFoto" accept="image/*"></label><label class="f">Link<input type="url" id="invLink" placeholder="https://…"></label><label class="f">Descripción (opcional)<input type="text" id="invTxt" placeholder="Ej. organizador de cubiertos de bambú extensible"></label><label class="f">Tu coeficiente: ARS de costo puesto por USD FOB<input type="number" step="any" id="invCoef" value="' + invCoef() + '"></label></div>' +
+      '<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="invIr"' + (key ? '' : ' disabled') + '>Investigar</button>' + (key ? '<button class="btn sm" data-act="invBorrarKey">Quitar clave</button>' : '') + '</div><div id="invProg" class="small mute" style="margin-top:8px"></div><div id="invRes"></div>';
+    if (hist.length) h += '<h3 style="margin-top:12px">Investigados (' + hist.length + ')</h3><div class="list">' + hist.map(function (x, i) { var v = x.eval; return '<div class="it" data-invver="' + i + '">' + (v ? scBox(v.score) : '') + '<div style="min-width:0;flex:1"><div class="t">' + esc(x.datos.producto.nombre) + '</div><div class="m">' + new Date(x.fecha).toLocaleDateString('es-AR') + (x.num.precios ? ' · ML ' + fm(x.num.precios.mediana) : '') + (x.num.costo ? ' · costo ' + fm(x.num.costo.v) : '') + '</div>' + (v ? '<div class="row" style="margin-top:4px;gap:6px">' + chipDec(v.decision) + '</div>' : '') + '</div></div>'; }).join('') + '</div>';
+    h += '</div>';
+    var cz = S.P.cazador && S.P.cazador.ultima;
+    h += '<div class="card" style="margin-top:12px"><h2>Propuestos por el Cazador' + (cz ? ' (' + cz.items.length + ')' : '') + '</h2>';
+    if (!cz) h += '<p class="small mute">El Cazador busca solo productos nuevos lunes, miércoles y viernes a las 7:15: mira más vendidos y tendencias de ML en categorías afines a lo que ya vendés, busca el precio de fábrica y aplica tus reglas. Para activarlo hace falta cargar la misma clave de API de Claude como secreto <code>ANTHROPIC_API_KEY</code> en GitHub.</p>';
+    else h += '<p class="small mute">Corrida del ' + new Date(cz.fecha).toLocaleString('es-AR') + ' · costo aprox. USD ' + String(cz.costoUSD).replace('.', ',') + '. Precios de ML y de fábrica sacados de la web (ESTIMADO); demanda y NCM son estimaciones (INFERIDO). Tocá uno para ver el detalle.</p><div class="list">' + cz.items.map(function (x, i) { var v = x.eval; return '<div class="it" data-cazver="' + i + '">' + (v ? scBox(v.score) : '') + '<div style="min-width:0;flex:1"><div class="t">' + esc(x.datos.producto.nombre) + '</div><div class="m">' + (x.num.precios ? 'ML ' + fm(x.num.precios.mediana) : 'sin precio ML') + (x.num.costo ? ' · costo ' + fm(x.num.costo.v) + ' · ' + fn(r2(x.num.precios ? x.num.precios.mediana / x.num.costo.v : 0)) + '×' : '') + (x.datos.mercado.uMesEstimadas != null ? ' · ~' + fn(x.datos.mercado.uMesEstimadas) + ' u/mes' : '') + '</div>' + (v ? '<div class="row" style="margin-top:4px;gap:6px">' + chipDec(v.decision) + '</div>' : '') + '</div></div>'; }).join('') + '</div><div id="cazRes"></div>';
+    return h + '</div>';
+  }
+  function cazItem(cz, i) { var it = cz.items[i]; return { cazador: true, datos: it.datos, num: it.num, eval: it.eval, fuentes: [], informe: '', fecha: cz.fecha + ':' + i }; }
+  function evalInvestigacion(x) {
+    var o = construirNuevo(x.num.raw, 'inv:' + x.fecha); var e = M.evaluar(o, S.cfg); return { o: o, e: e };
+  }
+  function pintarInvestigacion(x, idx) {
+    var d = x.datos, n = x.num, ev = n.raw.precio !== '' && n.raw.costo !== '' ? evalInvestigacion(x).e : null, u = ev && ev.unitario;
+    var h = '<div class="card" style="margin-top:12px;background:var(--bg)"><h2>' + esc(d.producto.nombre) + '</h2><p class="small">' + esc(d.producto.descripcion) + '</p>';
+    if (ev) h += '<div class="row" style="gap:10px;align-items:center">' + scBox(ev.score) + '<div>' + chipDec(ev.decision) + ' <span class="chip">Confianza de la investigación: ' + esc(d.confianza) + '</span><div class="small" style="margin-top:4px">' + esc(ev.motivo) + '</div></div></div>';
+    else h += '<p class="warn"><b>Sin veredicto todavía.</b> Falta: ' + esc(n.faltan.join(', ')) + '. Podés completarlo a mano con "Guardar como oportunidad" y editar.</p>';
+    h += '<div class="grid g4" style="margin-top:10px">' +
+      kpi('Precio en ML (mediana)', n.precios ? fm(n.precios.mediana) : '—', n.precios ? n.precios.n + ' publicaciones · ' + fm(n.precios.min) + ' a ' + fm(n.precios.max) + ' · ESTIMADO (web)' : 'no encontrado') +
+      kpi('Costo puesto estimado', n.costo ? fm(n.costo.v) : '—', n.costo ? n.costo.base : 'sin proveedor con precio') +
+      kpi('Precio ÷ costo', u ? fn(r2(n.precios.mediana / n.costo.v)) + '×' : '—', 'tu regla: ≥ ' + S.cfg.objetivos.multiploCosto + '×') +
+      kpi('Te queda por venta', u ? fm(u.bolsillo) : '—', u ? fp(u.margenNetoPct) + ' neto · ' + fp(u.sobreCostoPct) + ' sobre costo' : '') + '</div>';
+    if (n.limites) h += '<p class="small" style="margin-top:8px"><b>Para cumplir tus reglas a ' + fm(n.precios.mediana) + ':</b> costo máximo ' + fm(n.limites.costoMax6x) + ' (regla ' + S.cfg.objetivos.multiploCosto + '×)' + (n.limites.fobMax6x ? ' = <b>USD ' + String(n.limites.fobMax6x).replace('.', ',') + ' FOB</b> con tu coeficiente' : '') + ' · costo máximo por margen ' + S.cfg.objetivos.margenMinimoPct + '%: ' + fm(n.limites.costoMaxMargen) + '.</p>';
+    h += '<p class="small"><b>Demanda:</b> ' + esc(d.mercado.senalesDemanda) + (d.mercado.uMesEstimadas != null ? ' Estimación: ' + fn(d.mercado.uMesEstimadas) + ' u/mes (INFERIDO: ' + esc(d.mercado.baseEstimacion) + ').' : '') + (d.mercado.vendedoresAprox != null ? ' Vendedores: ~' + d.mercado.vendedoresAprox + '.' : '') + '</p>';
+    if (d.mercado.publicaciones.length) h += '<div class="tbl"><table><tr><th>Publicación en ML</th><th class="n">Precio</th><th>Vendidos</th></tr>' + d.mercado.publicaciones.map(function (p) { return '<tr><td><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.titulo.slice(0, 70)) + '</a>' + (p.oficial ? ' <span class="chip">oficial</span>' : '') + '</td><td class="n">' + (p.precio != null ? fm(p.precio) : '—') + '</td><td class="small">' + esc(p.vendidos) + '</td></tr>'; }).join('') + '</table></div>';
+    if (d.proveedores.length) h += '<div class="tbl" style="margin-top:8px"><table><tr><th>Proveedor</th><th class="n">Precio</th><th class="n">MOQ</th></tr>' + d.proveedores.map(function (p) { return '<tr><td><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.sitio) + '</a> <span class="small mute">' + esc(p.titulo.slice(0, 50)) + '</span></td><td class="n">' + esc(p.moneda) + ' ' + [p.precioMin, p.precioMax].filter(function (v) { return v != null; }).map(function (v) { return String(v).replace('.', ','); }).join(' a ') + (p.moneda === 'ARS' ? (p.conIva ? ' c/IVA' : ' + IVA') : '') + '</td><td class="n">' + (p.moq != null ? p.moq : '—') + '</td></tr>'; }).join('') + '</table></div><p class="small mute">Un proveedor con página web no es un proveedor confiable: verificalo y calificalo en Proveedores antes de comprar.</p>';
+    var im = d.importacion;
+    h += '<p class="small"><b>Importación:</b> NCM probable ' + esc(im.ncm || 'sin dato') + (im.derechoPct != null ? ', derecho ~' + fn(im.derechoPct) + '%' : '') + (im.pesoKg != null ? ', ' + fn(im.pesoKg) + ' kg/u' : '') + ' (INFERIDO: confirmalo con tu despachante).' + (im.requisitos.length ? ' <b>Requisitos:</b> ' + esc(im.requisitos.join('; ')) + '.' : '') + '</p>';
+    if (d.riesgos.length) h += '<p class="small"><b>Riesgos:</b> ' + esc(d.riesgos.join(' · ')) + '</p>';
+    h += '<p class="small"><b>Resumen de Claude:</b> ' + esc(d.resumen) + '</p>';
+    if (x.informe) h += '<details><summary class="small">Informe completo y ' + x.fuentes.length + ' fuentes</summary><pre class="rep" style="white-space:pre-wrap">' + esc(x.informe) + '</pre><ul class="small">' + x.fuentes.map(function (f) { return '<li><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.titulo) + '</a></li>'; }).join('') + '</ul></details>';
+    if (x.uso) h += '<p class="small mute">Investigado con ' + esc(x.modelo) + ' · ' + x.uso.busquedas + ' búsquedas · costo aprox. USD ' + String(IV.costoUSD(x.uso)).replace('.', ',') + '.</p>';
+    h += x.cazador ? '<div class="btns"><button class="btn pri" data-act="cazGuardar" data-i="' + idx + '">Guardar como oportunidad</button></div></div>' : '<div class="btns"><button class="btn pri" data-act="invGuardar" data-i="' + idx + '">Guardar como oportunidad</button><button class="btn" data-act="invBorrar" data-i="' + idx + '">Borrar</button></div></div>';
+    return h;
+  }
+  function correrInvestigacion() {
+    var key = ls.get(KEY_API); if (!key) { toast('Falta la clave de API'); return; }
+    var file = $('#invFoto').files[0], link = $('#invLink').value.trim(), txt = $('#invTxt').value.trim();
+    var coef = Number($('#invCoef').value) || null; if (coef !== invCoef()) { S.L.invCoef = coef; guardarLocal(); }
+    if (!file && !link && !txt) { toast('Cargá una foto, un link o una descripción'); return; }
+    var prog = $('#invProg'), log = [], btn = $('[data-act=invIr]'); btn.disabled = true;
+    var paso = function (t) { log.push(t); prog.innerHTML = '<b>Investigando…</b><br>' + log.slice(-6).map(esc).join('<br>'); };
+    paso('Preparando el pedido');
+    (file ? IV.prepararImagen(file) : Promise.resolve(null)).then(function (img) {
+      return IV.investigar({ apiKey: key, imagen: img, link: link, texto: txt }, paso);
+    }).then(function (r) {
+      r.num = IV.aNumeros(r.datos, S.cfg, { coeficiente: coef });
+      var v = r.num.raw.precio !== '' && r.num.raw.costo !== '' ? evalInvestigacion(r).e : null;
+      r.eval = v ? { score: v.score, decision: v.decision } : null;
+      r.pedido = { link: link, texto: txt, foto: !!file };
+      S.L.investigaciones = [r].concat(S.L.investigaciones || []).slice(0, 30);
+      auditar('investigación', r.datos.producto.nombre + (v ? ' → ' + v.decision : '')); guardarLocal();
+      prog.innerHTML = ''; btn.disabled = false; $('#invRes').innerHTML = pintarInvestigacion(r, 0);
+    }).catch(function (e) {
+      btn.disabled = false;
+      var m = e && e.status === 401 ? 'La clave de API no es válida.' : e && e.status === 429 ? 'Claude está con mucha demanda o se terminó el saldo/límite de tu cuenta. Probá en un rato.' : e && e.status === 400 && /credit|balance/i.test(e.message || '') ? 'Tu cuenta de Claude no tiene saldo: cargalo en console.anthropic.com → Billing.' : (e && e.message) || 'Error';
+      prog.innerHTML = '<span class="bad"><b>No se pudo investigar.</b> ' + esc(m) + '</span>';
+    });
+  }
 
   VISTAS.catalogo = function () {
     var q = S.filtro.q || '', d = S.filtro.d || '', o = S.filtro.o || 'score';
@@ -443,13 +513,15 @@
       ['Inventario', 'Pronóstico de demanda, punto de reposición, stock de seguridad y cantidad a comprar.'],
       ['Hunter interno', 'Busca oportunidades en tu operación: escalar, recuperar quiebres, kits.'],
       ['Alertas', 'Prioriza por impacto en pesos y evita repetidas.']];
+    if (S.P.cazador) A.push(['Cazador', 'Claude busca en la web productos nuevos (más vendidos y tendencias de ML, precio de fábrica) y el motor los evalúa con tus reglas.']);
     var conML = !!(S.P.mercado && S.P.mercado.ultimaSync);
     if (conML) A = [['ML ventas', 'Suma las órdenes nuevas desde la API oficial.'], ['ML stock', 'Stock de cada publicación activa (incluye Full).'], ['Competencia', 'Vendedores y precios del mismo producto de catálogo.'], ['Mercado y tendencias', 'Más vendidos y búsquedas en tendencia de tus categorías.']].concat(A);
     var esp = [
       ['Mercado ML', 'Más vendidos por categoría, precios de competidores, cantidad de vendedores, tendencias de búsqueda.', 'Esperando credenciales de la API oficial de Mercado Libre'],
       ['Competencia', 'Seguimiento de precios y publicaciones de competidores de tus productos.', 'Depende de la API de ML'],
       ['Tendencias', 'Google Trends, calendario comercial argentino (Hot Sale, CyberMonday, Día del Padre/Madre, Navidad, vuelta al colegio).', 'Fase 2'],
-      ['Proveedores', 'Búsqueda y calificación de proveedores con verificación.', 'Activo en modo asistido (links + registro). Búsqueda autónoma: fase 2 con tarea programada de Claude'],
+      ['Proveedores', 'Búsqueda y calificación de proveedores con verificación.', 'Activo: investigación con foto o link en Oportunidades y comparador de cotizaciones'],
+      ['Cazador', 'Busca solo productos nuevos 3 veces por semana con Claude y búsqueda web.', 'Falta el secreto ANTHROPIC_API_KEY en GitHub'],
       ['Negociación', 'Precio objetivo, máximo aceptable y mensaje por estrategia.', 'Activo en la ficha de cada producto'],
       ['Importaciones', 'Costo puesto en depósito, aranceles y riesgos regulatorios.', 'Manual: requiere posición arancelaria (NCM) por producto']];
     var porNom = {}; log.forEach(function (l) { porNom[l.agente] = l; });
@@ -457,6 +529,7 @@
     h += '<div class="card"><h2>Trabajando</h2>' + A.map(function (a) { var l = porNom[a[0]] || {}; var st = l.estado === 'error' ? 'error' : l.estadoExtra === 'parcial' ? 'parcial' : l.estado ? 'ok' : 'espera';
       return '<div class="agent" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="dot ' + st + '"></span><div style="flex:1"><b>' + a[0] + '</b> <span class="small mute">' + esc(a[1]) + '</span><div class="small">' + esc(l.resumen || l.error || 'Sin corrida') + '</div><div class="small mute">Analizados ' + fn(l.analizados) + ' · hallazgos ' + fn(l.hallazgos) + ' · ' + fn(l.ms) + ' ms</div></div></div>'; }).join('') + '</div>';
     if (conML) esp = esp.slice(2);
+    if (S.P.cazador) esp = esp.filter(function (a) { return a[0] !== 'Cazador'; });
     h += '<div class="card" style="margin-top:12px"><h2>Por conectar</h2>' + esp.map(function (a) { return '<div class="agent" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="dot ' + (/Activo/.test(a[2]) ? 'parcial' : 'espera') + '"></span><div><b>' + a[0] + '</b> <span class="small mute">' + esc(a[1]) + '</span><div class="small">' + esc(a[2]) + '</div></div></div>'; }).join('') + '</div>';
     var hi = (S.P.historial || []).slice().reverse();
     h += '<div class="card" style="margin-top:12px"><h2>Historial de corridas</h2><div class="tbl"><table><tr><th>Fecha</th><th class="n">Analizados</th><th class="n">Comprar</th><th class="n">Alertas</th><th class="n">Con pérdida</th><th class="n">Score prom.</th></tr>' + hi.map(function (x) { return '<tr><td>' + new Date(x.fecha).toLocaleString('es-AR') + '</td><td class="n">' + fn(x.analizados) + '</td><td class="n">' + fn(x.comprar) + '</td><td class="n">' + fn(x.alertas) + '</td><td class="n">' + fn(x.perdidas) + '</td><td class="n">' + fn(x.scorePromedio) + '</td></tr>'; }).join('') + '</table></div></div>';
@@ -718,6 +791,8 @@
     if ((x = t.closest('[data-fal]'))) { S.filtro.al = x.dataset.fal; ir('alertas'); return; }
     if ((x = t.closest('[data-alok]'))) { S.L.descartadas[x.dataset.alok] = 'resuelta'; auditar('alerta resuelta', x.dataset.alok); guardarLocal(); ir('alertas'); return; }
     if ((x = t.closest('[data-alno]'))) { var ty = x.dataset.alno.split(':')[0]; S.L.feedback[ty] = (S.L.feedback[ty] || 0) + 1; S.L.descartadas[x.dataset.alno] = 'no-sirve'; auditar('alerta no sirve', x.dataset.alno); guardarLocal(); ir('alertas'); return; }
+    if ((x = t.closest('[data-cazver]'))) { var cz = S.P.cazador.ultima, ci = +x.dataset.cazver; $('#cazRes').innerHTML = pintarInvestigacion(cazItem(cz, ci), ci); $('#cazRes').scrollIntoView({ behavior: 'smooth' }); return; }
+    if ((x = t.closest('[data-invver]'))) { var iv = S.L.investigaciones[+x.dataset.invver]; $('#invRes').innerHTML = pintarInvestigacion(iv, +x.dataset.invver); $('#invRes').scrollIntoView({ behavior: 'smooth' }); return; }
     if ((x = t.closest('[data-delprov]'))) { S.L.proveedores.splice(+x.dataset.delprov, 1); guardarLocal(); ir('proveedores'); return; }
     if (t.closest('a[href^="#"]') && !act) { var hh = t.closest('a').getAttribute('href').slice(1); if (VISTAS[hh]) { ev.preventDefault(); $('#modal').hidden = true; ir(hh); } return; }
     if (!act) { if (t.id === 'modal') $('#modal').hidden = true; return; }
@@ -742,7 +817,13 @@
       regDec: function () { var e = S.byId[id]; S.L.decisiones.unshift({ t: new Date().toISOString(), id: id, sku: ($('#rdS').value || '').toUpperCase().replace(/\s+/g, '') || null, nombre: e.nombre, decision: $('#rdDec').value, cantidad: Number($('#rdQ').value) || null, costo: Number($('#rdC').value) || null, nota: $('#rdN').value, proyeccion: { uMes: e.uMes, margenNetoPct: e.unitario && e.unitario.margenNetoPct, gananciaMes: e.gananciaMes, score: e.score, decisionMotor: e.decision } }); auditar('decisión', e.nombre + ': ' + $('#rdDec').value); guardarLocal(); toast('Decisión registrada'); },
       cap: function () { S.L.config.capital = Object.assign({}, S.L.config.capital, { disponible: Number($('#capIn').value) || null }); guardarCfg('Capital disponible ' + $('#capIn').value); ir('compras'); },
       csvCartera: function () { var k = M.cartera(S.evals.concat(S.nuevos), S.cfg); descargar('orden-compra-sugerida.csv', '﻿sku;producto;cantidad;capital_con_iva;ganancia_esperada;roi_mensual\n' + k.items.map(function (x) { return [x.sku || '', '"' + (x.nombre || '').replace(/"/g, "'") + '"', x.cantidad, String(x.capital).replace('.', ','), String(x.gananciaEsperada).replace('.', ','), String(x.roiMensual).replace('.', ',')].join(';'); }).join('\n')); auditar('orden de compra', k.items.length + ' ítems'); },
-      copiarInf: function () { copiar(S._informe); }, csvPlan: function () { var pl = S._plan; descargar('plan-compras-burdah-' + new Date().toISOString().slice(0, 10) + '.csv', '\ufeffPedir;SKU;Producto;Cantidad;Pago c/IVA;Llega;Dias de venta;Ganancia lote\n' + pl.items.map(function (x) { return [fechaDia(x.dia), x.sku, '"' + String(x.nombre || '').replace(/"/g, "'") + '"', x.Q, String(x.inversion).replace('.', ','), fechaDia(x.llegaDia), x.diasVenta, String(x.gananciaLote).replace('.', ',')].join(';'); }).join('\n') + '\n'); }, plantillaCot: function () { descargar('cotizaciones-modelo.csv', CQ.plantillaCSV()); }, borrarCot: function () { S.L.cotizaciones = []; auditar('cotizaciones', 'Borradas todas'); guardarLocal(); ir('proveedores'); }, pegarCot: function () { agregarCot($('#pegCot').value, 'pegado'); }, rfqCopiar: function () { copiar($('#rfqTxt').value); auditar('rfq', 'Mensaje copiado'); }, rfqPlanilla: function () { var x = rfqSel(); descargar('pedido-cotizacion-burdah.csv', CQ.rfqCSV(x.items, x.o)); }, listaB2B: function () { descargar('lista-mayorista-burdah-' + new Date().toISOString().slice(0, 10) + '.csv', CN.listaMayoristaCSV(S._canales || [], S.cfg)); auditar('canales', 'Descarga lista mayorista'); }, resetCanales: function () { S.L.canales = {}; auditar('canales', 'Valores por defecto'); ir('canales'); }, copiarNeg: function () { copiar($('#negMsg').value); },
+      copiarInf: function () { copiar(S._informe); },
+      invGuardarKey: function () { var k = $('#invKey').value.trim(); if (!/^sk-ant-/.test(k)) { toast('La clave empieza con sk-ant-'); return; } ls.set(KEY_API, k); auditar('config', 'Clave de API de Claude cargada en este dispositivo'); ir('oportunidades'); },
+      invBorrarKey: function () { ls.set(KEY_API, null); auditar('config', 'Clave de API de Claude quitada'); ir('oportunidades'); },
+      invIr: function () { correrInvestigacion(); },
+      invGuardar: function () { var x = S.L.investigaciones[+t.closest('[data-act]').dataset.i]; var o = construirNuevo(x.num.raw); o.investigacion = { fecha: x.fecha, confianza: x.datos.confianza, resumen: x.datos.resumen }; S.L.oportunidades.unshift(o); auditar('producto nuevo', o.nombre + ' (investigado)'); guardarLocal(); recalcular(); abrirFicha(o.id); },
+      cazGuardar: function () { var x = cazItem(S.P.cazador.ultima, +t.closest('[data-act]').dataset.i); var o = construirNuevo(x.num.raw); o.investigacion = { fecha: S.P.cazador.ultima.fecha, confianza: x.datos.confianza, resumen: x.datos.resumen, cazador: true }; S.L.oportunidades.unshift(o); auditar('producto nuevo', o.nombre + ' (Cazador)'); guardarLocal(); recalcular(); abrirFicha(o.id); },
+      invBorrar: function () { S.L.investigaciones.splice(+t.closest('[data-act]').dataset.i, 1); guardarLocal(); ir('oportunidades'); }, csvPlan: function () { var pl = S._plan; descargar('plan-compras-burdah-' + new Date().toISOString().slice(0, 10) + '.csv', '\ufeffPedir;SKU;Producto;Cantidad;Pago c/IVA;Llega;Dias de venta;Ganancia lote\n' + pl.items.map(function (x) { return [fechaDia(x.dia), x.sku, '"' + String(x.nombre || '').replace(/"/g, "'") + '"', x.Q, String(x.inversion).replace('.', ','), fechaDia(x.llegaDia), x.diasVenta, String(x.gananciaLote).replace('.', ',')].join(';'); }).join('\n') + '\n'); }, plantillaCot: function () { descargar('cotizaciones-modelo.csv', CQ.plantillaCSV()); }, borrarCot: function () { S.L.cotizaciones = []; auditar('cotizaciones', 'Borradas todas'); guardarLocal(); ir('proveedores'); }, pegarCot: function () { agregarCot($('#pegCot').value, 'pegado'); }, rfqCopiar: function () { copiar($('#rfqTxt').value); auditar('rfq', 'Mensaje copiado'); }, rfqPlanilla: function () { var x = rfqSel(); descargar('pedido-cotizacion-burdah.csv', CQ.rfqCSV(x.items, x.o)); }, listaB2B: function () { descargar('lista-mayorista-burdah-' + new Date().toISOString().slice(0, 10) + '.csv', CN.listaMayoristaCSV(S._canales || [], S.cfg)); auditar('canales', 'Descarga lista mayorista'); }, resetCanales: function () { S.L.canales = {}; auditar('canales', 'Valores por defecto'); ir('canales'); }, copiarNeg: function () { copiar($('#negMsg').value); },
       reanudar: function () { S.L.config.autonomia = Object.assign({}, S.L.config.autonomia, { detenido: false }); guardarCfg('Agentes reanudados'); ir(S.tab); },
       impEvaluar: function () { formNuevo({ id: 'n:' + Date.now().toString(36), tipo: 'nuevo', nombre: '', logistica: 'colecta', importacion: true, proveedor: { moq: Number(act.dataset.u) }, _raw: { costo: act.dataset.c, moneda: 'ARS', iva: 'sin' } }); },
       conectarML: function () {
@@ -759,7 +840,7 @@
     if (acciones[a]) acciones[a]();
   });
   document.addEventListener('change', function (ev) {
-    var t = ev.target; if (!t.files || !t.files[0]) return;
+    var t = ev.target; if (!t.files || !t.files[0] || t.id === 'invFoto') return;
     if (t.id === 'impLista') importarLista(t.files[0]);
     if (t.id === 'impStock') importarStock(t.files[0]);
     if (t.id === 'impResp') t.files[0].text().then(function (txt) { return descifrar(JSON.parse(txt), S.clave); }).then(function (L) { S.L = Object.assign({}, LOCAL0, L); S.cfg = M.mergeConfig(M.configBase(), S.L.config); guardarLocal(); recalcular(); ir('inicio'); toast('Respaldo importado'); }).catch(function () { toast('No se pudo abrir el respaldo (¿otra clave?)'); });

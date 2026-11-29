@@ -1,0 +1,41 @@
+name: Motor de compras - cazador de productos nuevos
+on:
+  schedule:
+    - cron: '15 10 * * 1,3,5'   # lunes, miércoles y viernes 07:15 hora Argentina
+  workflow_dispatch:
+    inputs:
+      cantidad:
+        description: 'Cuántos productos nuevos buscar'
+        default: '6'
+permissions:
+  contents: write
+concurrency: motor-agentes
+jobs:
+  cazador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MOTOR_CLAVE: ${{ secrets.MOTOR_CLAVE }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Verificar secretos
+        id: k
+        run: |
+          if [ -z "$MOTOR_CLAVE" ] || [ -z "$ANTHROPIC_API_KEY" ]; then echo "Faltan MOTOR_CLAVE o ANTHROPIC_API_KEY: el cazador no corre."; echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - uses: actions/checkout@v4
+        if: steps.k.outputs.ok == '1'
+      - uses: actions/setup-node@v4
+        if: steps.k.outputs.ok == '1'
+        with: { node-version: '22' }
+      - name: Instalar SDK de Claude
+        if: steps.k.outputs.ok == '1'
+        run: npm ci --prefix motor/agentes --no-audit --no-fund
+      - name: Buscar productos nuevos
+        if: steps.k.outputs.ok == '1'
+        run: node motor/agentes/cazador.mjs motor/data/motor.enc "${{ github.event.inputs.cantidad || '6' }}"
+      - name: Publicar
+        if: steps.k.outputs.ok == '1'
+        run: |
+          git config user.name "motor-agentes"; git config user.email "actions@users.noreply.github.com"
+          git add motor/data/motor.enc
+          git diff --cached --quiet || (git commit -m "Motor: cazador $(date -u +%F)" && git pull --rebase && git push)

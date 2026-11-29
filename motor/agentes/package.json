@@ -1,0 +1,7 @@
+{
+  "name": "burdah-motor-agentes",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.7.0"
+  }
+}
