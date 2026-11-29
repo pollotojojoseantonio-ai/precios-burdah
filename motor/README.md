@@ -40,6 +40,9 @@ Compara por SKU el bolsillo por unidad en Mercado Libre, tienda propia (Tiendanu
 ## Cotizaciones (`cotizaciones.js`)
 En Proveedores: importa respuestas de proveedores (CSV con encabezados en español o inglés, punto y coma o coma, coma decimal). Calcula el costo puesto en depósito sin IVA (local: descuenta IVA si viene incluido; importación: FOB × coeficiente histórico o cálculo completo con NCM y tipo de cambio), bolsillo por venta, lote (MOQ vs. demanda), capital con IVA y el costo de inmovilizar el dinero según anticipo y plazo de pago. Compara contra el costo actual del SKU y nunca recomienda proveedores D/E. Arma el pedido de cotización (español/inglés, con precio objetivo opcional y sin precio de venta) y la planilla para que el proveedor la complete.
 
+## Plan de compras y caja (`plancaja.js`)
+En Compras: toma todo lo que el motor recomienda comprar y simula la caja día a día (pago al proveedor con IVA, depósito de ML a los días de liberación, envíos y embalaje, IVA neto e IIBB al mes siguiente). Sin capital, informa cuánta plata hace falta y cuándo es el peor momento; con capital, escalona los pedidos (de a 7 días, por prioridad) para que la caja nunca baje de la reserva de liquidez. No incluye gastos fijos.
+
 ## Próximas fases
 1. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
 2. Base compartida entre dispositivos (Supabase gratis) si hace falta que empleados carguen cotizaciones.
