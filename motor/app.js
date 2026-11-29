@@ -1,7 +1,7 @@
 /* BURDAH · Motor de Compras — aplicación (navegador). Usa window.MotorCompras (engine.js). */
 (function () {
   'use strict';
-  var M = window.MotorCompras, AN = window.MotorAnalisis;
+  var M = window.MotorCompras, AN = window.MotorAnalisis, CN = window.MotorCanales;
   var fm = M.fmtM, fp = M.fmtPct, fn = M.fmtN, r2 = M.r2;
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
@@ -109,7 +109,7 @@
   }
 
   /* ---------------- Navegación ---------------- */
-  var TABS = [['inicio', 'Inicio'], ['oportunidades', 'Oportunidades'], ['catalogo', 'Productos'], ['compras', 'Compras'], ['proveedores', 'Proveedores'], ['inventario', 'Inventario'], ['alertas', 'Alertas'], ['analisis', 'Análisis'], ['agentes', 'Agentes'], ['informe', 'Informe'], ['config', 'Configuración']];
+  var TABS = [['inicio', 'Inicio'], ['oportunidades', 'Oportunidades'], ['catalogo', 'Productos'], ['compras', 'Compras'], ['proveedores', 'Proveedores'], ['inventario', 'Inventario'], ['alertas', 'Alertas'], ['analisis', 'Análisis'], ['canales', 'Canales'], ['agentes', 'Agentes'], ['informe', 'Informe'], ['config', 'Configuración']];
   function alertasVisibles() { return S.res.alertas.filter(function (a) { return !S.L.descartadas[a.id]; }); }
   function pintarTabs() {
     var na = alertasVisibles().filter(function (a) { return a.nivel === 'CRÍTICO' || a.nivel === 'URGENTE'; }).length;
@@ -409,6 +409,30 @@
     return '<h1>Informe del Director de Compras</h1><p class="sub">Generado ahora con tus datos reales. También se genera en cada corrida programada.</p><div class="btns" style="margin-bottom:10px"><button class="btn pri" data-act="copiarInf">Copiar</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(S._informe.slice(0, 3500)) + '">Enviar por WhatsApp</a></div><div class="card"><pre class="rep">' + esc(S._informe) + '</pre></div>';
   };
 
+  function cfgCanales() { var b = CN.configCanales(), u = S.L.canales || {}; ['tienda', 'b2b'].forEach(function (k) { Object.keys(u[k] || {}).forEach(function (x) { if (u[k][x] != null) b[k][x] = u[k][x]; }); }); return b; }
+  VISTAS.canales = function () {
+    var cc = cfgCanales(), comp = CN.compararCatalogo(S.P.catalogo, S.porSku, S.cfg, cc, 5); S._canales = comp;
+    var viables = comp.filter(function (c) { return c.b2bViable; }), tGana = comp.filter(function (c) { return c.mejorCanal === 'Tienda propia'; });
+    var difMes = comp.reduce(function (a, c) { return a + (c.tienda.bolsillo - c.ml.bolsillo) * c.uMes; }, 0);
+    function f(k, x, label) { var v = cc[k][x]; return '<label class="f">' + label + (cc[k].origen && cc[k].origen[x] ? ' <span class="small warn">(' + esc(cc[k].origen[x]) + ')</span>' : '') + '<input type="number" step="any" data-cc="' + k + '.' + x + '" value="' + v + '"></label>'; }
+    var h = '<h1>Canales de venta</h1><p class="sub">Cuánto te queda por unidad vendiendo el mismo producto en Mercado Libre, en tu tienda propia o al por mayor. Productos con 5 o más u/mes (' + comp.length + '). Los valores marcados “supuesto” no son datos tuyos: cambialos y se recalcula.</p>';
+    h += '<div class="grid g4">' + kpi('Mayorista viable', fn(viables.length) + ' productos', 'tu margen objetivo y el revendedor también gana') + kpi('Tienda propia deja más que ML', fn(tGana.length) + ' de ' + fn(comp.length), 'con los supuestos de abajo') + kpi('Diferencia tienda vs ML', fm(difMes) + '/mes', 'si vendieras lo mismo en la tienda (no es una proyección de ventas)') + '</div>';
+    h += '<div class="card" style="margin-top:12px"><h2>Supuestos</h2><div class="form">' + f('tienda', 'precioVsMLPct', 'Tienda: precio vs ML %') + f('tienda', 'pasarelaPct', 'Tienda: pasarela de pago %') + f('tienda', 'plataformaPct', 'Tienda: comisión plataforma %') + f('tienda', 'marketingPct', 'Tienda: publicidad % de la venta') + f('tienda', 'envioVendedor', 'Tienda: envío a tu cargo por venta') +
+      f('b2b', 'margenObjetivoPct', 'Mayorista: tu margen neto objetivo %') + f('b2b', 'margenRevendedorPct', 'Margen que necesita el revendedor %') + f('b2b', 'cobroDias', 'Mayorista: días de cobro') + f('b2b', 'costoFinancieroMensualPct', 'Costo financiero mensual %') + f('b2b', 'fletePorUnidad', 'Flete por unidad') + f('b2b', 'margenPisoPct', 'Margen piso con descuento por volumen %') + '</div><div class="btns" style="margin-top:8px"><button class="btn" data-act="resetCanales">Volver a los valores por defecto</button></div></div>';
+    h += '<div class="card" style="margin-top:12px"><h2>Lista de precios mayorista (' + viables.length + ' productos)</h2><p class="small mute">Precio neto para que vos ganes tu margen objetivo. “Máx. reventa” = lo más que puede pagar un revendedor inscripto que vende en ML a tu mismo precio y gana su margen: la diferencia es tu espacio para negociar. La lista que se descarga NO tiene costos ni márgenes, se puede mandar a clientes.</p><div class="btns" style="margin-bottom:8px"><button class="btn pri" data-act="listaB2B">Descargar lista para clientes (CSV)</button></div>' +
+      (viables.length ? '<div class="tbl"><table><tr><th>Producto</th><th class="n">u/mes ML</th><th class="n">Precio ML</th><th class="n">Neto x12+</th><th class="n">Final c/IVA</th><th class="n">Máx. reventa</th><th class="n">Margen</th><th class="n">x50+</th><th class="n">x100+</th></tr>' + viables.slice(0, 80).map(function (c) {
+        var e = c.escalas; return '<tr data-open="sku:' + esc(c.sku) + '" style="cursor:pointer"><td><b>' + esc(c.sku) + '</b> ' + esc((c.nombre || '').slice(0, 38)) + '</td><td class="n">' + fn(c.uMes) + '</td><td class="n">' + fm(c.ml.P) + '</td><td class="n"><b>' + fm(c.b2bPrecioMinimo) + '</b></td><td class="n">' + fm(c.b2b.precioFinal) + '</td><td class="n">' + fm(c.b2bPrecioMaxReventa) + '</td><td class="n">' + fp(c.b2b.margenNetoPct) + '</td>' + e.slice(1).map(function (x) { return '<td class="n">' + (x.permitido ? fm(x.precioNeto) : '<span class="mute">—</span>') + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</table></div>' : '<p class="mute">Con estos supuestos ningún producto deja margen a vos y al revendedor a la vez.</p>') + '</div>';
+    h += '<div class="card" style="margin-top:12px"><h2>Mercado Libre vs tienda propia, por unidad</h2><div class="tbl"><table><tr><th>Producto</th><th class="n">u/mes</th><th class="n">Precio ML</th><th class="n">Bolsillo ML</th><th class="n">Precio tienda</th><th class="n">Bolsillo tienda</th><th class="n">Mayorista</th><th>Mejor</th></tr>' + comp.slice(0, 80).map(function (c) {
+      return '<tr data-open="sku:' + esc(c.sku) + '" style="cursor:pointer"><td><b>' + esc(c.sku) + '</b> ' + esc((c.nombre || '').slice(0, 38)) + '</td><td class="n">' + fn(c.uMes) + '</td><td class="n">' + fm(c.ml.P) + '</td><td class="n' + (c.ml.bolsillo < 0 ? ' bad' : '') + '">' + fm(c.ml.bolsillo) + '</td><td class="n">' + fm(c.tienda.P) + '</td><td class="n' + (c.tienda.bolsillo < 0 ? ' bad' : '') + '">' + fm(c.tienda.bolsillo) + '</td><td class="n">' + (c.b2b ? fm(c.b2b.bolsillo) + (c.b2bViable ? '' : ' <span class="small warn">no viable</span>') : '—') + '</td><td class="small">' + esc(c.mejorCanal) + '</td></tr>';
+    }).join('') + '</table></div><p class="small mute">La tienda propia no tiene el tráfico de ML: este cuadro dice cuánto deja cada venta, no cuántas vas a hacer. Mayorista: bolsillo por unidad a tu precio neto objetivo.</p></div>';
+    h += '<div class="card" style="margin-top:12px"><h2>Qué hace falta para cada canal</h2><div class="tbl"><table><tr><th>Canal / fuente</th><th>Estado</th><th>Qué necesito de vos</th><th>Qué aporta</th></tr>' + CN.accesos().map(function (a) { return '<tr><td><b>' + esc(a.canal) + '</b></td><td class="small">' + esc(a.estado) + '</td><td class="small">' + esc(a.necesita) + '</td><td class="small">' + esc(a.da) + '</td></tr>'; }).join('') + '</table></div></div>';
+    return h;
+  };
+  AFTER.canales = function () {
+    $$('[data-cc]').forEach(function (inp) { inp.addEventListener('change', function () { var k = inp.dataset.cc.split('.'), v = inp.value === '' ? null : Number(inp.value); S.L.canales = S.L.canales || {}; S.L.canales[k[0]] = S.L.canales[k[0]] || {}; S.L.canales[k[0]][k[1]] = v; auditar('canales', inp.dataset.cc + ' = ' + v); ir('canales'); toast('Recalculado'); }); });
+  };
+
   VISTAS.config = function () {
     var c = S.cfg;
     function f(path, label, step) { var v = path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, c); return '<label class="f">' + label + '<input type="number" step="' + (step || 'any') + '" data-cfg="' + path + '" value="' + (v == null ? '' : v) + '" placeholder="sin dato"></label>'; }
@@ -643,7 +667,7 @@
       regDec: function () { var e = S.byId[id]; S.L.decisiones.unshift({ t: new Date().toISOString(), id: id, sku: ($('#rdS').value || '').toUpperCase().replace(/\s+/g, '') || null, nombre: e.nombre, decision: $('#rdDec').value, cantidad: Number($('#rdQ').value) || null, costo: Number($('#rdC').value) || null, nota: $('#rdN').value, proyeccion: { uMes: e.uMes, margenNetoPct: e.unitario && e.unitario.margenNetoPct, gananciaMes: e.gananciaMes, score: e.score, decisionMotor: e.decision } }); auditar('decisión', e.nombre + ': ' + $('#rdDec').value); guardarLocal(); toast('Decisión registrada'); },
       cap: function () { S.L.config.capital = Object.assign({}, S.L.config.capital, { disponible: Number($('#capIn').value) || null }); guardarCfg('Capital disponible ' + $('#capIn').value); ir('compras'); },
       csvCartera: function () { var k = M.cartera(S.evals.concat(S.nuevos), S.cfg); descargar('orden-compra-sugerida.csv', '﻿sku;producto;cantidad;capital_con_iva;ganancia_esperada;roi_mensual\n' + k.items.map(function (x) { return [x.sku || '', '"' + (x.nombre || '').replace(/"/g, "'") + '"', x.cantidad, String(x.capital).replace('.', ','), String(x.gananciaEsperada).replace('.', ','), String(x.roiMensual).replace('.', ',')].join(';'); }).join('\n')); auditar('orden de compra', k.items.length + ' ítems'); },
-      copiarInf: function () { copiar(S._informe); }, copiarNeg: function () { copiar($('#negMsg').value); },
+      copiarInf: function () { copiar(S._informe); }, listaB2B: function () { descargar('lista-mayorista-burdah-' + new Date().toISOString().slice(0, 10) + '.csv', CN.listaMayoristaCSV(S._canales || [], S.cfg)); auditar('canales', 'Descarga lista mayorista'); }, resetCanales: function () { S.L.canales = {}; auditar('canales', 'Valores por defecto'); ir('canales'); }, copiarNeg: function () { copiar($('#negMsg').value); },
       reanudar: function () { S.L.config.autonomia = Object.assign({}, S.L.config.autonomia, { detenido: false }); guardarCfg('Agentes reanudados'); ir(S.tab); },
       impEvaluar: function () { formNuevo({ id: 'n:' + Date.now().toString(36), tipo: 'nuevo', nombre: '', logistica: 'colecta', importacion: true, proveedor: { moq: Number(act.dataset.u) }, _raw: { costo: act.dataset.c, moneda: 'ARS', iva: 'sin' } }); },
       conectarML: function () {

@@ -34,6 +34,9 @@ node motor/tests/engine.test.js
 ## Análisis (`analisis.js`)
 Calendario comercial argentino (fechas móviles calculadas; Hot Sale, CyberMonday y vuelta al colegio marcadas como estimadas), estacionalidad por SKU y familia sobre los 12 meses reales (alerta "Se viene temporada" con unidades y capital), rentabilidad por familia y por compra/proveedor, proyección vs. realidad de cada compra registrada, calculadora de importación (costo vs. crédito fiscal y pagos a cuenta), auditor de datos y precio que más ganancia deja (elasticidad medida con ventas semanales: ln u = a + b·ln p + c·semana; sólo dentro del rango probado y ±20%).
 
+## Canales (`canales.js`)
+Compara por SKU el bolsillo por unidad en Mercado Libre, tienda propia (Tiendanube/Shopify: pasarela, plataforma, publicidad, precio vs ML) y mayorista B2B (precio neto, IIBB, costo financiero del plazo de cobro, flete). Calcula el precio neto mínimo para tu margen objetivo y el máximo que paga un revendedor inscripto que vende en ML y gana su margen; si el mínimo es menor que el máximo, el SKU es viable para mayorista. Escalas por volumen con margen piso. La lista CSV para clientes no lleva costos ni márgenes. Los parámetros marcados "supuesto" se editan en la pestaña Canales.
+
 ## Próximas fases
 1. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
 2. Base compartida entre dispositivos (Supabase gratis) si hace falta que empleados carguen cotizaciones.
