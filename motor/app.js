@@ -1,7 +1,7 @@
 /* BURDAH · Motor de Compras — aplicación (navegador). Usa window.MotorCompras (engine.js). */
 (function () {
   'use strict';
-  var M = window.MotorCompras;
+  var M = window.MotorCompras, AN = window.MotorAnalisis;
   var fm = M.fmtM, fp = M.fmtPct, fn = M.fmtN, r2 = M.r2;
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
@@ -96,11 +96,20 @@
     S.evals = S.res.evals; S.byId = {};
     S.evals.forEach(function (e, i) { e._s = S.P.catalogo[i]; S.byId[e.id] = e; });
     S.nuevos = (S.L.oportunidades || []).map(function (o) { var e = M.evaluar(o, S.cfg); e._o = o; S.byId[e.id] = e; return e; });
+    S.porSku = {}; S.evals.forEach(function (e) { S.porSku[e.sku] = e; });
+    var hoy = new Date(), prox = (hoy.getMonth() + 1) % 12;
+    S.temporada = [AN.estacionalidad(S.P.catalogo, S.P.meta.meses || [], prox, S.cfg, S.porSku), AN.estacionalidad(S.P.catalogo, S.P.meta.meses || [], (prox + 1) % 12, S.cfg, S.porSku)];
+    S.temporada[0].items.slice(0, 20).forEach(function (x) {
+      S.res.alertas.push({ id: 'temporada:' + x.sku + ':' + S.temporada[0].mes, nivel: x.gananciaTemporada > 300000 ? 'URGENTE' : 'IMPORTANTE', titulo: 'Se viene temporada (' + S.temporada[0].mes + ')', sku: x.sku, nombre: x.nombre,
+        detalle: 'El ' + S.temporada[0].mes + ' pasado vendiste ' + fn(x.ventasMesAnterior) + ' u (' + fn(x.indice) + '× tu promedio). Hoy vendés ' + fn(x.uMesActual) + ' u/mes.', accion: 'Tener stock para ~' + x.uMesObjetivo + ' u ese mes (capital ' + fm(x.capital) + ' con IVA).', impacto: x.gananciaTemporada });
+    });
+    var ordA = { 'CRÍTICO': 0, 'URGENTE': 1, 'IMPORTANTE': 2, 'INFORMATIVO': 3 };
+    S.res.alertas.sort(function (a, b) { return ordA[a.nivel] - ordA[b.nivel] || b.impacto - a.impacto; });
     S.ms = Math.round(performance.now() - t0);
   }
 
   /* ---------------- Navegación ---------------- */
-  var TABS = [['inicio', 'Inicio'], ['oportunidades', 'Oportunidades'], ['catalogo', 'Productos'], ['compras', 'Compras'], ['proveedores', 'Proveedores'], ['inventario', 'Inventario'], ['alertas', 'Alertas'], ['agentes', 'Agentes'], ['informe', 'Informe'], ['config', 'Configuración']];
+  var TABS = [['inicio', 'Inicio'], ['oportunidades', 'Oportunidades'], ['catalogo', 'Productos'], ['compras', 'Compras'], ['proveedores', 'Proveedores'], ['inventario', 'Inventario'], ['alertas', 'Alertas'], ['analisis', 'Análisis'], ['agentes', 'Agentes'], ['informe', 'Informe'], ['config', 'Configuración']];
   function alertasVisibles() { return S.res.alertas.filter(function (a) { return !S.L.descartadas[a.id]; }); }
   function pintarTabs() {
     var na = alertasVisibles().filter(function (a) { return a.nivel === 'CRÍTICO' || a.nivel === 'URGENTE'; }).length;
@@ -248,9 +257,28 @@
       }).join('') + '</table></div><h3>Distribución por familia</h3>' + k.familias.map(function (f) { return '<div class="row small" style="margin:4px 0"><span style="width:70px">' + esc(f.familia) + '</span><div class="bar" style="flex:1"><i style="width:' + Math.min(100, f.pct / cfg.capital.maxPorFamiliaPct * 100) + '%"></i></div><span class="n" style="width:150px">' + fm(f.capital) + ' (' + fp(f.pct) + ')</span></div>'; }).join('') +
         '<div class="btns" style="margin-top:12px"><button class="btn" data-act="csvCartera">Descargar orden de compra (CSV)</button></div></div>';
     }
+    h += '<div class="card" style="margin-top:12px" id="impCard"><h2>Calculadora de importación</h2><p class="small mute">Costo puesto en depósito. Separa lo que es <b>costo</b> (CIF, derechos, tasa, despachante, gastos locales) de lo que es <b>crédito fiscal o pago a cuenta</b> (IVA, IVA adicional, percepciones): eso último sale de la caja pero no es costo. Los derechos dependen de la posición arancelaria (NCM): confirmalos con tu despachante.</p><div class="form">' +
+      [['iFob', 'FOB por unidad (USD)', ''], ['iU', 'Unidades', ''], ['iFlete', 'Flete internacional total (USD)', ''], ['iSeg', 'Seguro % s/FOB+flete', 1], ['iDer', 'Derecho de importación % (según NCM)', ''], ['iTe', 'Tasa estadística %', 3], ['iIva', 'IVA %', 21], ['iIvaAd', 'IVA adicional %', 20], ['iGan', 'Percepción Ganancias %', 6], ['iIibb', 'Percepción IIBB %', 2.5], ['iDesp', 'Despachante % s/CIF', 1], ['iGast', 'Gastos locales (ARS: terminal, flete interno)', 0], ['iTc', 'Tipo de cambio', S.cfg.compras.tc || ''], ['iCoef', 'Tu coeficiente ARS por USD FOB (opcional)', 3868.24]].map(function (x) { return '<label class="f">' + x[1] + '<input type="number" step="any" id="' + x[0] + '" value="' + x[2] + '"></label>'; }).join('') +
+      '</div><div id="impOut" style="margin-top:10px"></div></div>';
     var dec = S.L.decisiones.slice(0, 30);
     h += '<div class="card" style="margin-top:12px"><h2>Decisiones y negociaciones registradas</h2>' + (dec.length ? '<div class="tbl"><table><tr><th>Fecha</th><th>Producto</th><th>Decisión</th><th class="n">Cantidad</th><th class="n">Costo</th><th>Nota</th></tr>' + dec.map(function (d) { return '<tr><td>' + new Date(d.t).toLocaleDateString('es-AR') + '</td><td>' + esc(d.nombre) + '</td><td>' + esc(d.decision) + '</td><td class="n">' + fn(d.cantidad) + '</td><td class="n">' + fm(d.costo) + '</td><td>' + esc(d.nota || '') + '</td></tr>'; }).join('') + '</table></div>' : '<p class="mute">Cuando registres una decisión en la ficha de un producto, queda acá para comparar proyección vs. realidad.</p>') + '</div>';
     return h;
+  };
+
+  AFTER.compras = function () {
+    function run() {
+      var g = function (i) { var v = $('#' + i).value; return v === '' ? null : Number(v); };
+      var p = { fobUSD: g('iFob'), unidades: g('iU'), fleteUSD: g('iFlete'), seguroPct: g('iSeg'), derechoPct: g('iDer'), tasaEstadisticaPct: g('iTe'), ivaPct: g('iIva'), ivaAdicionalPct: g('iIvaAd'), gananciasPct: g('iGan'), iibbPct: g('iIibb'), despachantePct: g('iDesp'), gastosLocalesARS: g('iGast'), tc: g('iTc'), coeficiente: g('iCoef') };
+      if (!p.fobUSD || !p.unidades) { $('#impOut').innerHTML = '<p class="mute small">Cargá FOB y unidades.</p>'; return; }
+      var faltan = []; if (!p.tc) faltan.push('tipo de cambio'); if (p.derechoPct == null) faltan.push('derecho de importación (NCM)');
+      var r = AN.importacion(p);
+      $('#impOut').innerHTML = (faltan.length ? '<p class="warn small"><b>Faltan:</b> ' + faltan.join(', ') + '. El resultado queda incompleto.</p>' : '') + '<div class="grid g4">' +
+        kpi('Costo neto por unidad', fm(r.costoUnitarioARS), 'puesto en depósito, sin IVA ni percepciones') + kpi('Costo total del lote', fm(r.costoTotalARS), 'CIF ' + fn(r.cifUSD) + ' USD + derechos ' + fn(r.derechosUSD) + ' + tasa ' + fn(r.tasaUSD) + ' + despachante ' + fn(r.despachanteUSD)) +
+        kpi('Crédito fiscal y pagos a cuenta', fm(r.recuperableARS), 'IVA ' + fm(r.recuperableDetalle.iva) + ' · IVA adic. ' + fm(r.recuperableDetalle.ivaAdicional) + ' · Ganancias ' + fm(r.recuperableDetalle.ganancias) + ' · IIBB ' + fm(r.recuperableDetalle.iibb)) +
+        kpi('Caja que sale', fm(r.cajaTotalARS), 'costo + crédito fiscal') + (r.costoUnitarioPorCoeficiente ? kpi('Con tu coeficiente histórico', fm(r.costoUnitarioPorCoeficiente), 'FOB × ' + fn(p.coeficiente) + ' · este cálculo da ' + fn(r.coeficienteResultante) + ' ARS/USD') : '') + '</div>' +
+        (r.costoUnitarioARS ? '<div class="btns" style="margin-top:10px"><button class="btn pri" data-act="impEvaluar" data-c="' + r.costoUnitarioARS + '" data-u="' + p.unidades + '">Evaluar este producto con este costo</button></div>' : '');
+    }
+    $$('#impCard input').forEach(function (x) { x.addEventListener('input', run); }); run();
   };
 
   VISTAS.proveedores = function () {
@@ -306,6 +334,26 @@
     return h;
   };
 
+  VISTAS.analisis = function () {
+    var h = '<h1>Análisis</h1><p class="sub">Temporada, rentabilidad por familia y por compra, proyección vs. realidad y auditoría de datos. Todo sobre tus ventas reales.</p>';
+    var ev = AN.eventos(new Date(), 120);
+    h += '<div class="card"><h2>Calendario comercial (próximos 120 días)</h2><div class="tbl"><table><tr><th>Evento</th><th>Fecha</th><th class="n">Faltan</th><th>Qué se mueve</th></tr>' + ev.map(function (e) { return '<tr><td><b>' + esc(e.nombre) + '</b></td><td>' + e.fecha.split('-').reverse().join('/') + (e.estimada ? ' <span class="small warn">(estimada)</span>' : '') + '</td><td class="n">' + (e.faltan < 0 ? 'en curso' : e.faltan + ' días') + '</td><td class="small">' + esc(e.rubros) + '</td></tr>'; }).join('') + '</table></div></div>';
+    S.temporada.forEach(function (t) {
+      h += '<div class="card" style="margin-top:12px"><h2>Temporada de ' + esc(t.mes) + ': ' + t.items.length + ' productos que suben</h2><p class="small mute">Según lo que vendiste en ' + esc(t.etiqueta || t.mes) + '. Familias que más suben: ' + esc(t.familias.slice(0, 6).map(function (f) { return f.familia + ' ' + fn(f.indice) + '×'; }).join(', ')) + '.</p>' +
+        (t.items.length ? '<div class="tbl"><table><tr><th>Producto</th><th class="n">Índice</th><th class="n">Vendiste ese mes</th><th class="n">Hoy u/mes</th><th class="n">Objetivo u</th><th class="n">Capital c/IVA</th><th class="n">Ganancia temporada</th></tr>' + t.items.slice(0, 40).map(function (x) { return '<tr data-open="sku:' + esc(x.sku) + '" style="cursor:pointer"><td><b>' + esc(x.sku) + '</b> ' + esc((x.nombre || '').slice(0, 45)) + '</td><td class="n">' + fn(x.indice) + '×</td><td class="n">' + fn(x.ventasMesAnterior) + '</td><td class="n">' + fn(x.uMesActual) + '</td><td class="n">' + fn(x.uMesObjetivo) + '</td><td class="n">' + fm(x.capital) + '</td><td class="n">' + fm(x.gananciaTemporada) + '</td></tr>'; }).join('') + '</table></div>' : '<p class="mute">Sin picos marcados.</p>') + '</div>';
+    });
+    function tablaGrupo(titulo, G, sub) {
+      return '<div class="card" style="margin-top:12px"><h2>' + titulo + '</h2>' + (sub ? '<p class="small mute">' + sub + '</p>' : '') + '<div class="tbl"><table><tr><th>Grupo</th><th class="n">SKU</th><th class="n">u/mes</th><th class="n">Bruto/mes</th><th class="n">Bolsillo/mes</th><th class="n">Margen</th><th class="n">Pérdida/mes</th></tr>' + G.slice(0, 30).map(function (g) { return '<tr><td>' + esc(g.grupo) + '</td><td class="n">' + g.skus + '</td><td class="n">' + fn(g.uMes) + '</td><td class="n">' + fm(g.brutoMes) + '</td><td class="n">' + fm(g.bolsilloMes) + '</td><td class="n ' + (g.margenPct < S.cfg.objetivos.margenMinimoPct ? 'warn' : '') + '">' + fp(g.margenPct) + '</td><td class="n ' + (g.perdidaMes ? 'bad' : '') + '">' + fm(-g.perdidaMes) + '</td></tr>'; }).join('') + '</table></div></div>';
+    }
+    h += tablaGrupo('Rentabilidad por familia (prefijo de SKU)', AN.porGrupo(S.evals, function (e) { return e.familia; }));
+    h += tablaGrupo('Rentabilidad por compra / proveedor', AN.porGrupo(S.evals, function (e) { return e._s && e._s.hoja; }), 'Agrupado por la hoja de costo (la compra más reciente de cada SKU).');
+    var pv = AN.proyeccionVsReal(S.L.decisiones, S.P.diario, new Date(), S.byId);
+    h += '<div class="card" style="margin-top:12px"><h2>Proyección vs. realidad</h2><p><b>' + esc(pv.aprendizaje) + '</b></p>' + (pv.filas.length ? '<div class="tbl"><table><tr><th>Compra</th><th>Producto</th><th class="n">Cant.</th><th class="n">Vendidas</th><th class="n">u/mes proy.</th><th class="n">u/mes real</th><th class="n">Error</th><th class="n">Margen proy. / hoy</th><th>Estado</th></tr>' + pv.filas.map(function (f) { return '<tr><td>' + f.fecha.split('-').reverse().join('/') + '</td><td>' + esc(f.nombre) + '</td><td class="n">' + fn(f.cantidad) + '</td><td class="n">' + fn(f.vendidas) + '</td><td class="n">' + fn(f.uMesProyectado) + '</td><td class="n">' + fn(f.uMesReal) + '</td><td class="n">' + fp(f.errorPct) + '</td><td class="n">' + fp(f.margenProyectado) + ' / ' + fp(f.margenActual) + '</td><td class="small">' + esc(f.estado) + '</td></tr>'; }).join('') + '</table></div>' : '<p class="mute">Registrá “Compré” en la ficha de un producto y acá se compara lo proyectado con lo que realmente se vende.</p>') + '<p class="small mute">Las ventas reales se actualizan con cada sincronización de Mercado Libre.</p></div>';
+    var au = AN.auditarDatos(S.P.catalogo, S.porSku);
+    h += '<div class="card" style="margin-top:12px"><h2>Auditor de datos (' + au.length + ')</h2><p class="small mute">El motor revisa sus propios datos. Si un costo está mal, todas las recomendaciones de ese producto están mal.</p><div class="list">' + au.slice(0, 60).map(function (a) { return '<div class="it" data-open="sku:' + esc(a.sku) + '"><span class="chip ' + (a.gravedad === 'alta' ? 'lv-CRÍTICO' : a.gravedad === 'media' ? 'lv-URGENTE' : 'lv-INFORMATIVO') + '">' + a.gravedad + '</span><div style="flex:1;min-width:0"><div class="t">' + esc(a.tipo) + ' · ' + esc(a.sku) + '</div><div class="m">' + esc(a.detalle) + '</div><div class="small mute">' + esc(a.fuente || '') + '</div></div></div>'; }).join('') + '</div></div>';
+    return h;
+  };
+
   VISTAS.agentes = function () {
     var log = (S.P.agentes || []);
     var A = [
@@ -347,6 +395,9 @@
     lines.push('', 'NEGOCIAR COSTO (margen bajo el mínimo):'); neg.forEach(function (e) { lines.push('· ' + e.sku + ': costo objetivo ' + fm(e.costoMaximo && e.costoMaximo.porMargen) + ' o precio ' + fm(e.precioMargenMin)); });
     if (liq.length) { lines.push('', 'A LIQUIDAR / NO REPONER:'); liq.forEach(function (e) { lines.push('· ' + e.sku + ': ' + fn(e.cantidades.diasCobertura) + ' días de stock'); }); }
     if (cam.length) { lines.push('', 'CAMBIOS DE PRECIO (tus publicaciones):'); cam.forEach(function (c) { lines.push('· ' + c.sku + ': ' + fm(c.antes) + ' → ' + fm(c.ahora) + ' (' + fp(c.pct) + ')'); }); }
+    var tp = S.temporada && S.temporada[0];
+    if (tp && tp.items.length) { lines.push('', 'SE VIENE TEMPORADA (' + tp.mes.toUpperCase() + '):'); tp.items.slice(0, 8).forEach(function (x) { lines.push('· ' + x.sku + ': el año pasado ' + x.ventasMesAnterior + ' u (' + fn(x.indice) + '×). Tener ~' + x.uMesObjetivo + ' u, capital ' + fm(x.capital)); }); }
+    var evc = AN.eventos(new Date(), 45); if (evc.length) lines.push('', 'CALENDARIO (45 días): ' + evc.map(function (e) { return e.nombre + ' ' + e.fecha.split('-').reverse().join('/') + (e.estimada ? ' (estimada)' : ''); }).join(' · '));
     lines.push('', 'CAPITAL DISPONIBLE: ' + (S.cfg.capital.disponible ? fm(S.cfg.capital.disponible) : 'sin cargar'));
     lines.push('', 'PRÓXIMAS ACCIONES:', '1. Corregir precio o costo de los SKU con pérdida (pestaña Alertas).', '2. Confirmar stock de los productos a reponer y pedir cotización.', '3. Cargar capital disponible y stock para que la cartera y los quiebres sean exactos.');
     S._informe = lines.join('\n');
@@ -400,7 +451,7 @@
     if (e.escenarios.length) h += '<div class="card" style="margin-top:12px"><h2>Escenarios</h2><div class="tbl"><table><tr><th>Escenario</th><th class="n">Precio</th><th class="n">u/mes</th><th class="n">Margen</th><th class="n">Ganancia/mes</th><th class="n">Ganancia lote</th><th class="n">Días venta</th><th class="n">Recupero</th></tr>' + e.escenarios.map(function (x) { return '<tr><td>' + x.nombre + '</td><td class="n">' + fm(x.precio) + '</td><td class="n">' + fn(x.uMes) + '</td><td class="n">' + fp(x.margenNetoPct) + '</td><td class="n">' + fm(x.gananciaMes) + '</td><td class="n">' + fm(x.gananciaLote) + '</td><td class="n">' + fn(x.diasVenta) + '</td><td class="n">' + (x.diasRecupero != null ? x.diasRecupero + ' d' : '—') + '</td></tr>'; }).join('') + '</table></div><p class="small mute">Optimista: +30% demanda. Pesimista: −40% demanda y −10% precio.</p></div>';
     if (s) h += '<div class="card" style="margin-top:12px"><h2>Evolución (unidades por mes)</h2>' + spark(s.meses, 520, 80) + '<div class="small mute">' + esc(S.P.meta.meses[0]) + ' a ' + esc(S.P.meta.meses[11]) + ' · logística: ' + esc(Object.keys(s.logistica || {}).map(function (k) { return k + ' ' + s.logistica[k]; }).join(', ')) + ' · cancelaciones ' + fp(s.cancelPct) + ' · devoluciones/reclamos ' + fp(s.devPct) + '</div></div>';
     h += '<div class="card" style="margin-top:12px"><h2>Datos usados y faltantes</h2><table>' + e.datosUsados.map(function (d) { return '<tr><td>' + esc(d.campo) + '</td><td class="n">' + (typeof d.valor === 'number' ? fm(d.valor) : esc(d.valor)) + '</td><td class="small"><span class="q-' + esc(String(d.calidad).split(' ')[0]) + '">' + esc(d.calidad) + '</span> · ' + esc(d.fuente) + '</td></tr>'; }).join('') + '</table>' + (e.datosFaltantes.length ? '<p class="small"><b>Faltan:</b> ' + esc(e.datosFaltantes.join(' · ')) + '</p>' : '') + (s && !s.comp ? '<p class="small mute">Competencia: ' + (S.P.mercado && S.P.mercado.ultimaSync ? 'este producto no está en el catálogo de ML, así que no hay comparación directa.' : 'se mide cuando conectes la API de ML.') + '</p>' : '') + (s && s.stock != null ? '<p class="small mute">Stock en ML: ' + fn(s.stock) + ' u (' + esc(String(s.stockFecha || '').slice(0, 10)) + ').</p>' : '') + '</div>';
-    h += '<div class="card" style="margin-top:12px"><h2>Registrar decisión</h2><div class="form"><label class="f">Decisión<select id="rdDec"><option>Compré</option><option>Pedí cotización</option><option>Negociando</option><option>Descarté</option><option>Espero</option></select></label><label class="f">Cantidad<input type="number" id="rdQ" value="' + (c.ideal || c.inicial) + '"></label><label class="f">Costo neto/u<input type="number" id="rdC" value="' + (u ? r2(u.mercaderia / u.q) : '') + '"></label><label class="f">Nota<input type="text" id="rdN"></label></div><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="regDec" data-id="' + esc(id) + '">Registrar</button></div><p class="small mute">Queda guardada la proyección (ventas, margen, ganancia) para compararla después con la realidad.</p></div>';
+    h += '<div class="card" style="margin-top:12px"><h2>Registrar decisión</h2><div class="form"><label class="f">Decisión<select id="rdDec"><option>Compré</option><option>Pedí cotización</option><option>Negociando</option><option>Descarté</option><option>Espero</option></select></label><label class="f">Cantidad<input type="number" id="rdQ" value="' + (c.ideal || c.inicial) + '"></label><label class="f">Costo neto/u<input type="number" id="rdC" value="' + (u ? r2(u.mercaderia / u.q) : '') + '"></label><label class="f">SKU con que lo publicás<input type="text" id="rdS" value="' + esc(e.sku || '') + '"></label><label class="f">Nota<input type="text" id="rdN"></label></div><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="regDec" data-id="' + esc(id) + '">Registrar</button></div><p class="small mute">Queda guardada la proyección (ventas, margen, ganancia) para compararla después con la realidad.</p></div>';
     h += '<div id="extra"></div></div>';
     $('#sheet').innerHTML = h; $('#modal').hidden = false; $('#sheet').scrollTop = 0;
   }
@@ -582,11 +633,12 @@
       },
       borrarNuevo: function () { S.L.oportunidades = S.L.oportunidades.filter(function (z) { return z.id !== id; }); guardarLocal(); recalcular(); $('#modal').hidden = true; ir('oportunidades'); },
       plantilla: function () { descargar('plantilla-productos.csv', '﻿producto;costo;moneda;iva;pack;moq;proveedor;precio_venta;ventas_mes;vendedores;importado;link\nOrganizador de ejemplo;2500;ARS;sin;1;50;Proveedor SA;15999;40;12;no;\n'); },
-      regDec: function () { var e = S.byId[id]; S.L.decisiones.unshift({ t: new Date().toISOString(), id: id, nombre: e.nombre, decision: $('#rdDec').value, cantidad: Number($('#rdQ').value) || null, costo: Number($('#rdC').value) || null, nota: $('#rdN').value, proyeccion: { uMes: e.uMes, margenNetoPct: e.unitario && e.unitario.margenNetoPct, gananciaMes: e.gananciaMes, score: e.score, decisionMotor: e.decision } }); auditar('decisión', e.nombre + ': ' + $('#rdDec').value); guardarLocal(); toast('Decisión registrada'); },
+      regDec: function () { var e = S.byId[id]; S.L.decisiones.unshift({ t: new Date().toISOString(), id: id, sku: ($('#rdS').value || '').toUpperCase().replace(/\s+/g, '') || null, nombre: e.nombre, decision: $('#rdDec').value, cantidad: Number($('#rdQ').value) || null, costo: Number($('#rdC').value) || null, nota: $('#rdN').value, proyeccion: { uMes: e.uMes, margenNetoPct: e.unitario && e.unitario.margenNetoPct, gananciaMes: e.gananciaMes, score: e.score, decisionMotor: e.decision } }); auditar('decisión', e.nombre + ': ' + $('#rdDec').value); guardarLocal(); toast('Decisión registrada'); },
       cap: function () { S.L.config.capital = Object.assign({}, S.L.config.capital, { disponible: Number($('#capIn').value) || null }); guardarCfg('Capital disponible ' + $('#capIn').value); ir('compras'); },
       csvCartera: function () { var k = M.cartera(S.evals.concat(S.nuevos), S.cfg); descargar('orden-compra-sugerida.csv', '﻿sku;producto;cantidad;capital_con_iva;ganancia_esperada;roi_mensual\n' + k.items.map(function (x) { return [x.sku || '', '"' + (x.nombre || '').replace(/"/g, "'") + '"', x.cantidad, String(x.capital).replace('.', ','), String(x.gananciaEsperada).replace('.', ','), String(x.roiMensual).replace('.', ',')].join(';'); }).join('\n')); auditar('orden de compra', k.items.length + ' ítems'); },
       copiarInf: function () { copiar(S._informe); }, copiarNeg: function () { copiar($('#negMsg').value); },
       reanudar: function () { S.L.config.autonomia = Object.assign({}, S.L.config.autonomia, { detenido: false }); guardarCfg('Agentes reanudados'); ir(S.tab); },
+      impEvaluar: function () { formNuevo({ id: 'n:' + Date.now().toString(36), tipo: 'nuevo', nombre: '', logistica: 'colecta', importacion: true, proveedor: { moq: Number(act.dataset.u) }, _raw: { costo: act.dataset.c, moneda: 'ARS', iva: 'sin' } }); },
       conectarML: function () {
         var id = String(S.cfg.ml.appId || '').trim(); if (!/^[0-9]{6,}$/.test(id)) { toast('Primero pegá el App ID (sólo números)'); return; }
         var cb = location.origin + location.pathname.replace(/[^/]*$/, '') + 'ml-callback.html';
