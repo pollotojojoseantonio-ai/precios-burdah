@@ -1,0 +1,40 @@
+name: Conectar Mercado Libre (una sola vez)
+on:
+  workflow_dispatch:
+    inputs:
+      codigo:
+        description: 'Código que mostró la página de regreso (empieza con TG-)'
+        required: true
+permissions:
+  contents: write
+concurrency: motor-agentes
+jobs:
+  conectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Canjear código y guardar token cifrado
+        env:
+          MOTOR_CLAVE: ${{ secrets.MOTOR_CLAVE }}
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          CODIGO: ${{ inputs.codigo }}
+        run: |
+          echo "::add-mask::$CODIGO"
+          node motor/agentes/ml.mjs conectar "$CODIGO"
+      - name: Primera sincronización
+        env:
+          MOTOR_CLAVE: ${{ secrets.MOTOR_CLAVE }}
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+        run: |
+          node motor/agentes/ml.mjs sync motor/data/motor.enc "$RUNNER_TEMP/catalogo.json"
+          node motor/agentes/ejecutar.mjs "$RUNNER_TEMP/catalogo.json" motor/data/motor.enc
+      - name: Publicar
+        run: |
+          git config user.name "motor-agentes"; git config user.email "actions@users.noreply.github.com"
+          git add motor/data/ml-token.enc motor/data/motor.enc
+          git commit -m "Motor: Mercado Libre conectado" && git push

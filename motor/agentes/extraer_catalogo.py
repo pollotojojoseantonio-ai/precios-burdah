@@ -125,7 +125,12 @@ def main(p_ventas, p_costos, p_ajustes, p_out):
                 meses=meses, filas=len(filas), registros=len(reg), skus=len(out), conCosto=sum(1 for s in out if s['costo'] is not None),
                 comisionMediana=round(statistics.median(coms_glob), 2) if coms_glob else None,
                 costos='Planillas de costos 2024/2025/2026 (compra más reciente, costo neto sin IVA)')
-    json.dump(dict(meta=meta, catalogo=out), open(p_out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    # serie diaria por SKU (unidades no canceladas) para que el conector de ML siga sumando días nuevos
+    diario = collections.defaultdict(lambda: collections.Counter())
+    for x in reg:
+        if x['tipo'] != 'cancelada': diario[x['sku']][x['f'].strftime('%Y-%m-%d')] += x['u']
+    meta['corteExcel'] = hasta.strftime('%Y-%m-%dT%H:%M:00-03:00')
+    json.dump(dict(meta=meta, catalogo=out, diario={k: dict(v) for k, v in diario.items()}), open(p_out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(json.dumps(meta, ensure_ascii=False))
 
 if __name__ == '__main__':

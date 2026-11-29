@@ -276,6 +276,7 @@
     if (uMes == null) faltan.push('Demanda (ventas/mes): ML API, tu historial o un dato del proveedor');
     else usados.push({ campo: 'Demanda estimada', valor: uMes + ' u/mes', fuente: pr && pr.uMes != null ? pr.base : (p.uMesManual.fuente || 'manual'), calidad: pr && pr.uMes != null ? 'ESTIMADO (sobre ventas reales)' : calidadDemanda });
 
+    if (p.competencia && has(p.competencia.vendedores)) usados.push({ campo: 'Competencia', valor: p.competencia.vendedores + ' vendedores' + (has(p.competencia.precioMin) ? ' · mín. ' + fmtM(p.competencia.precioMin) + ' · prom. ' + fmtM(p.competencia.precioProm) : ''), fuente: p.competencia.fuente || 'manual', calidad: p.competencia.calidad || 'DESCONOCIDO' });
     var u = P != null && C != null ? venta(P, op, cfg) : null;
     var cmax = P != null ? costoMaximo(P, op, cfg) : null;
     var precioMin = C != null ? precioMinimo(function (r) { return r.bolsillo >= 0; }, op, cfg) : null;
@@ -449,7 +450,8 @@
       precio: s.precio != null ? { v: s.precio, fuente: 'Último precio vendido en ML (' + (s.fechaPrecio || '') + ')', calidad: 'VERIFICADO' } : null,
       historial: { u30: s.u30, u90: s.u90, u90prev: s.u90prev, meses: s.meses },
       comisionPct: s.comisionPct, envioAlto: s.envioAlto, devolucionesPct: s.devPct, cancelPct: s.cancelPct,
-      logistica: extra.logistica || 'colecta', stock: extra.stock, enTransito: extra.enTransito,
+      logistica: extra.logistica || 'colecta', stock: extra.stock != null ? extra.stock : s.stock, enTransito: extra.enTransito,
+      competencia: s.comp ? { vendedores: s.comp.vendedores, precioMin: s.comp.precioMin, precioProm: s.comp.precioProm, calidad: 'VERIFICADO', fuente: s.comp.fuente } : null,
       proveedor: extra.proveedor || {}, diferenciacion: extra.diferenciacion
     };
   }
@@ -471,10 +473,14 @@
       if (s.u30 >= 15 && t != null && s.u30 >= 1.6 * (s.u90prev / 3) && s.u30 >= 1.4 * (s.u90 / 3)) alertas.push(alerta('acelera:' + s.sku, 'URGENTE', 'Ventas aceleradas', s, fmtN(s.u30) + ' u en 30 días vs ' + fmtN(s.u90prev / 3) + ' u/mes el trimestre anterior.', 'Verificá stock: punto de reposición ' + (e.cantidades.puntoReposicion || '—') + ' u, compra ideal ' + e.cantidades.ideal + ' u.', u ? r2(u.bolsillo * s.u30) : 0));
       if (s.u90prev >= 30 && s.u90 <= s.u90prev * 0.45) alertas.push(alerta('cae:' + s.sku, 'IMPORTANTE', 'Pierde demanda', s, 'Últimos 90 días: ' + s.u90 + ' u vs ' + s.u90prev + ' u en los 90 anteriores.', 'Revisar si es falta de stock, precio o competencia antes de reponer.', 0));
       if (s.costo == null && s.u90 >= 10) alertas.push(alerta('sincosto:' + s.sku, 'INFORMATIVO', 'Vende sin costo cargado', s, s.u90 + ' u en 90 días sin costo en las planillas.', 'Cargar el costo para medir la rentabilidad.', 0));
-      if (q2(e) && ex.stock != null) {
+      if (s.comp && s.comp.precioMin && u) {
+        var vc = venta(s.comp.precioMin, { costo: s.costo, logistica: 'colecta', comisionPct: s.comisionPct, envioAlto: s.envioAlto }, cfg);
+        if (s.comp.cambioPct != null && s.comp.cambioPct <= -5) alertas.push(alerta('comp:' + s.sku, um >= 10 ? 'URGENTE' : 'IMPORTANTE', 'Competidor bajó precio', s, 'El precio más bajo de la competencia bajó ' + fmtPct(-s.comp.cambioPct) + ' a ' + fmtM(s.comp.precioMin) + '. A ese precio tu margen pasaría de ' + fmtPct(u.margenNetoPct) + ' a ' + fmtPct(vc.margenNetoPct) + '.', vc.margenNetoPct < cfg.objetivos.margenMinimoPct ? 'No seguir la baja; negociar costo a ' + fmtM(costoMaximo(s.comp.precioMin, { costo: 0, comisionPct: s.comisionPct, envioAlto: s.envioAlto }, cfg).porMargen) : 'Podés igualar y seguir sobre el margen mínimo.', r2(um * Math.max(0, u.bolsillo - vc.bolsillo))));
+      }
+      if (q2(e) && e.cantidades.stockConocido) {
         var st = e.cantidades.estado;
-        if (st === 'agotado') alertas.push(alerta('agotado:' + s.sku, 'CRÍTICO', 'Producto agotado', s, 'Stock 0 con ' + fmtN(um) + ' u/mes de demanda.', 'Reponer ' + e.cantidades.ideal + ' u.', u ? r2(u.bolsillo * um) : 0));
-        else if (st === 'reponer-ahora') alertas.push(alerta('repo:' + s.sku, 'URGENTE', 'Reponer ahora', s, 'Quedan ' + fmtN(ex.stock) + ' u (' + fmtN(e.cantidades.diasCobertura) + ' días).', 'Comprar ' + e.cantidades.ideal + ' u.', u ? r2(u.bolsillo * um) : 0));
+        if (st === 'agotado') alertas.push(alerta('agotado:' + s.sku, 'CRÍTICO', 'Producto agotado', s, 'Stock 0 (' + (s.stockFecha ? 'ML ' + String(s.stockFecha).slice(0, 10) : 'cargado') + ') con ' + fmtN(um) + ' u/mes de demanda.', 'Reponer ' + e.cantidades.ideal + ' u.', u ? r2(u.bolsillo * um) : 0));
+        else if (st === 'reponer-ahora') alertas.push(alerta('repo:' + s.sku, 'URGENTE', 'Reponer ahora', s, 'Quedan ' + fmtN(e.cantidades.stockConocido ? (ex.stock != null ? ex.stock : s.stock) : null) + ' u (' + fmtN(e.cantidades.diasCobertura) + ' días).', 'Comprar ' + e.cantidades.ideal + ' u.', u ? r2(u.bolsillo * um) : 0));
         else if (st === 'exceso') alertas.push(alerta('exceso:' + s.sku, 'IMPORTANTE', 'Exceso de inventario', s, fmtN(e.cantidades.diasCobertura) + ' días de stock.', 'No reponer; evaluar promoción o kit.', 0));
       }
       // Hunter interno: oportunidades dentro de tu operación real
