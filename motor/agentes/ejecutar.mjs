@@ -19,7 +19,9 @@ let previo = null;
 if (existsSync(salida)) { try { previo = descifrar(readFileSync(salida, 'utf8'), clave); } catch (e) { console.warn('No se pudo leer el paquete anterior:', e.message); } }
 
 const datos = paso('Datos', () => {
-  const d = entrada && entrada !== '-' ? JSON.parse(readFileSync(entrada, 'utf8')) : { meta: previo.meta, catalogo: previo.catalogo };
+  const d = entrada && entrada !== '-' ? JSON.parse(readFileSync(entrada, 'utf8')) : { meta: previo.meta, catalogo: previo.catalogo, diario: previo.diario, mercado: previo.mercado };
+  if (!d.diario && previo && previo.diario) d.diario = previo.diario;
+  if (!d.mercado && previo && previo.mercado) d.mercado = previo.mercado;
   return { d, resumen: `${d.meta.registros} ventas reales leídas · ${d.meta.skus} SKU · ${d.meta.conCosto} con costo`, analizados: d.meta.skus };
 }).d;
 
@@ -60,9 +62,9 @@ historial.push({ fecha: ahora.toISOString(), analizados: res.evals.length, compr
 
 const paquete = {
   version: 1, generado: ahora.toISOString(), generadoAR: fechaAR, motor: M.VERSION,
-  meta: datos.meta, catalogo: datos.catalogo,
+  meta: datos.meta, catalogo: datos.catalogo, diario: datos.diario || null, mercado: datos.mercado || null,
   analisis: { alertas: res.alertas.slice(0, 400), hunter: res.hunter.slice(0, 200), informe: inf, cambios, resumenSku },
-  agentes: log.map(({ r, d, out, ...x }) => x), historial
+  agentes: [...(((datos.mercado && datos.mercado.pasos) || []).map(p => ({ ...p, fecha: datos.mercado.ultimaSync }))), ...log.map(({ r, d, out, ...x }) => x)], historial
 };
 writeFileSync(salida, cifrar(paquete, clave));
 console.log(inf.lineas.join('\n'));

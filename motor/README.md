@@ -25,8 +25,12 @@ MOTOR_CLAVE=... node motor/agentes/ejecutar.mjs /tmp/catalogo.json motor/data/mo
 node motor/tests/engine.test.js
 ```
 
-## Fase 2 (requiere cuentas de Jose)
-1. App de desarrollador de Mercado Libre (developers.mercadolibre.com.ar) → secretos `ML_CLIENT_ID`, `ML_CLIENT_SECRET`, `ML_REFRESH_TOKEN`: órdenes y stock en vivo, más vendidos por categoría, precios y cantidad de competidores, tendencias.
-2. Secreto `MOTOR_CLAVE` en GitHub para la corrida diaria sin intervención.
-3. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
-4. Base compartida entre dispositivos (Supabase gratis) si hace falta que empleados carguen cotizaciones.
+## Conector de Mercado Libre (`agentes/ml.mjs`, sólo lectura)
+- Secretos de GitHub: `MOTOR_CLAVE`, `ML_CLIENT_ID`, `ML_CLIENT_SECRET`. Redirect URI de la app de ML: `https://pollotojojoseantonio-ai.github.io/precios-burdah/motor/ml-callback.html`.
+- Conexión: botón "Conectar Mercado Libre" (Configuración) → código → workflow "Conectar Mercado Libre" con ese código. El refresh token rota en cada uso y se guarda en `data/ml-token.enc`, cifrado con `ML_CLIENT_SECRET|MOTOR_CLAVE`.
+- Corrida diaria: órdenes nuevas (sin duplicar, sobre la serie diaria del reporte), stock por SKU (variaciones y Full), competencia del mismo producto de catálogo (vendedores, mínimo, promedio, cambio), más vendidos de tus 12 categorías principales que no tenés, tendencias de búsqueda.
+- Pruebas: `node motor/tests/ml.test.mjs` (API simulada).
+
+## Próximas fases
+1. Búsqueda autónoma de proveedores y tendencias: tarea programada de Claude que investiga en la web y escribe en el paquete (sin API key paga).
+2. Base compartida entre dispositivos (Supabase gratis) si hace falta que empleados carguen cotizaciones.

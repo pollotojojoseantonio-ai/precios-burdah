@@ -9,25 +9,35 @@ concurrency: motor-agentes
 jobs:
   agentes:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    env:
+      MOTOR_CLAVE: ${{ secrets.MOTOR_CLAVE }}
+      ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+      ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - name: Verificar clave
+      - name: Verificar secretos
         id: k
-        env: { MOTOR_CLAVE: '${{ secrets.MOTOR_CLAVE }}' }
-        run: if [ -z "$MOTOR_CLAVE" ]; then echo "Falta el secreto MOTOR_CLAVE; no se corre."; echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
-      - name: Pruebas del motor
+        run: |
+          if [ -z "$MOTOR_CLAVE" ]; then echo "Falta el secreto MOTOR_CLAVE; no se corre."; echo "ok=0" >> $GITHUB_OUTPUT; exit 0; fi
+          echo "ok=1" >> $GITHUB_OUTPUT
+          if [ -n "$ML_CLIENT_SECRET" ] && [ -f motor/data/ml-token.enc ]; then echo "ml=1" >> $GITHUB_OUTPUT; else echo "Mercado Libre sin conectar: sólo re-análisis."; echo "ml=0" >> $GITHUB_OUTPUT; fi
+      - name: Pruebas
         if: steps.k.outputs.ok == '1'
-        run: node motor/tests/engine.test.js
-      - name: Correr agentes (re-análisis, monitoreo, alertas, informe)
-        if: steps.k.outputs.ok == '1'
-        env: { MOTOR_CLAVE: '${{ secrets.MOTOR_CLAVE }}' }
-        run: node motor/agentes/ejecutar.mjs - motor/data/motor.enc
-      - name: Publicar
+        run: node motor/tests/engine.test.js && node motor/tests/ml.test.mjs
+      - name: Sincronizar Mercado Libre (ventas, stock, competencia, más vendidos, tendencias)
+        if: steps.k.outputs.ml == '1'
+        run: node motor/agentes/ml.mjs sync motor/data/motor.enc "$RUNNER_TEMP/catalogo.json"
+      - name: Correr agentes
         if: steps.k.outputs.ok == '1'
         run: |
+          if [ -f "$RUNNER_TEMP/catalogo.json" ]; then IN="$RUNNER_TEMP/catalogo.json"; else IN=-; fi
+          node motor/agentes/ejecutar.mjs "$IN" motor/data/motor.enc
+      - name: Publicar
+        if: always() && steps.k.outputs.ok == '1'
+        run: |
           git config user.name "motor-agentes"; git config user.email "actions@users.noreply.github.com"
-          git add motor/data/motor.enc
+          git add motor/data/motor.enc motor/data/ml-token.enc 2>/dev/null || git add motor/data/motor.enc
           git diff --cached --quiet || (git commit -m "Motor: corrida diaria $(date -u +%F)" && git push)
